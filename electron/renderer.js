@@ -1169,8 +1169,8 @@ byId('logCopyBtn').addEventListener('click', async () => {
     copied = document.execCommand('copy');
     selection.removeAllRanges();
   }
-  button.textContent = copied ? 'Copied!' : 'Copy failed';
-  setTimeout(() => { button.textContent = 'Copy'; }, 1500);
+  button.textContent = copied ? uiText('Copied!') : uiText('Copy failed');
+  setTimeout(() => { button.textContent = uiText('Copy'); }, 1500);
 });
 
 controls.discoverBtn.addEventListener('click', async () => {

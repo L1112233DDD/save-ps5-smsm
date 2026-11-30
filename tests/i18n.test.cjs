@@ -96,8 +96,8 @@ test('Chinese renderer localizes settings, markup, and dynamic status and saves 
   assert.equal(byId('settingsPage').querySelector('#rememberPairing'), null);
   assert.equal(byId('proxyTestBtn').textContent, '测试代理');
   assert.equal(byId('reRegionHeading').textContent, '更改地区');
-  assert.match(byId('logToggle').textContent, /Activity Log/);
-  assert.equal(byId('logCopyBtn').textContent, 'Copy');
+  assert.match(byId('logToggle').textContent, /活动日志/);
+  assert.equal(byId('logCopyBtn').textContent, '复制');
   dom.window.cmpFixture.emit({ type: 'error', message: 'Connection failed' });
   assert.match(byId('log').textContent, /\[error\] Connection failed/);
   assert.doesNotMatch(byId('log').textContent, /错误/);
