@@ -26,6 +26,7 @@ from pathlib import Path
 
 from poc.dt_layout import profile_root, read_manifest_entry, existing_payload
 from poc.dt_metadata import infer_title_id
+from poc.dt_save_editor import apply_zip_mtime
 
 MARKER_NAME = "_export_info.json"
 MANIFEST_NAME = "_export_manifest.json"
@@ -121,6 +122,7 @@ def extract_for_upload(archive_path, workspace):
             with zf.open(info) as source, destination.open("xb") as output:
                 while chunk := source.read(0x200000):
                     output.write(chunk)
+            apply_zip_mtime(destination, info)
             extracted += 1
 
     if not extracted:
