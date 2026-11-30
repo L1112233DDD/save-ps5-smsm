@@ -14,6 +14,7 @@ const { startRemoteOracle, stopRemoteOracle } = require('./remote_oracle.cjs');
 const { loadSettings, saveSettings } = require('./config.cjs');
 const { authorizeDevice } = require('./device_auth.cjs');
 const { checkForUpdates } = require('./updates.cjs');
+const { normalizeProxyUrl, testProxy } = require('./proxy.cjs');
 const i18n = require('./i18n.js');
 const { titleName } = require('./titles.cjs');
 const { pairingPrefixPath, existingPairingPrefix, pairingInfo, pairingInfos } = require('./pairing_store.cjs');
@@ -81,6 +82,7 @@ async function ensureOracle(options, session) {
     const relay = await startRemoteOracle({
       serverUrl: options.serverUrl,
       workerKey: options.workerKey,
+      proxyUrl: options.proxyUrl,
       onLog: (message) => { if (!session || active === session) send('log', { message }); },
     });
     if (session && active !== session) { stopRemoteOracle(relay); return; }
@@ -794,7 +796,7 @@ ipcMain.handle('local:import', (_event, { assets, entryId, filename, source, loc
   return runLocalSaveOperation('import', [assets, String(entryId), filename, source]);
 });
 ipcMain.handle('app:version', () => app.getVersion());
-ipcMain.handle('updates:check', () => checkForUpdates(app.getVersion()));
+ipcMain.handle('updates:check', () => checkForUpdates(app.getVersion(), { proxyUrl: loadSettings().proxyUrl }));
 ipcMain.handle('updates:open', (_event, downloadUrl) => {
   if (typeof downloadUrl !== 'string' || !/^https:\/\/github\.com\/earthonion\/GarlicTransfer\/releases\//.test(downloadUrl)) {
     throw new Error('Invalid update download URL');
@@ -842,23 +844,29 @@ ipcMain.handle('device:authorize', async (_event, options) => {
   if (deviceAuthorizationPending) throw new Error('Installation authorization is already in progress');
   const settings = loadSettings();
   const serverUrl = String(options?.serverUrl || settings.serverUrl);
+  const proxyUrl = normalizeProxyUrl(options?.proxyUrl ?? settings.proxyUrl);
   deviceAuthorizationPending = true;
   try {
     const result = await authorizeDevice({
       serverUrl,
+      proxyUrl,
       name: settings.uploadDisplayName || 'GarlicTransfer installation',
       onPending: async detail => {
         if (window && !window.isDestroyed()) window.webContents.send('device:event', { type: 'pending', ...detail });
         await shell.openExternal(detail.verificationUri);
       },
     });
-    saveSettings({ ...loadSettings(), serverUrl, ...result });
+    saveSettings({ ...loadSettings(), serverUrl, proxyUrl, ...result });
     return { installationId: result.installationId, authorizedUser: result.authorizedUser };
   } finally {
     deviceAuthorizationPending = false;
   }
 });
 ipcMain.handle('settings:get', () => loadSettings());
+ipcMain.handle('settings:test-proxy', async (_event, options) => {
+  try { return await testProxy(options); }
+  catch (error) { return { error: error.message }; }
+});
 ipcMain.handle('settings:set', (_event, settings) => {
   saveSettings(settings);
   return resolvedInterfaceLanguage(settings.uiLanguage) !== interfaceLanguage;

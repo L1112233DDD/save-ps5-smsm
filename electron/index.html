@@ -382,7 +382,7 @@
         </div>
 
         <section class="card status-panel"><p id="mySavesStatus" aria-live="polite">Select a save to get started.</p></section>
-        <details class="card log-panel"><summary>Save activity</summary><pre id="mySavesLog" aria-live="polite"></pre></details>
+        <details class="card log-panel" data-i18n-skip><summary>Save activity</summary><pre id="mySavesLog" aria-live="polite"></pre></details>
         <section id="localBrowser" class="card" hidden><table><tbody id="localEntries"></tbody></table></section>
       </section>
 
@@ -408,6 +408,18 @@
             <select id="uiLanguage"><option value="auto">Automatic (system language)</option></select>
           </label>
           <p class="card-hint">Saving a different language reloads this window when it is safe to do so.</p>
+        </div>
+
+        <div class="card">
+          <h3>Network proxy</h3>
+          <label>Proxy address
+            <input id="proxyUrl" type="text" placeholder="http://127.0.0.1:7890" spellcheck="false" autocomplete="off" aria-describedby="proxyHint">
+          </label>
+          <p id="proxyHint" class="proxy-hint">Optional HTTP, HTTPS or SOCKS5 proxy for authorization, online save tools and update checks. Leave blank to connect directly. Console transfers use the local network.</p>
+          <div class="settings-actions">
+            <button id="proxyTestBtn" type="button">Test proxy</button>
+            <p id="proxyTestStatus" class="card-hint" role="status" aria-live="polite">Test the entered address before saving settings.</p>
+          </div>
         </div>
 
         <div class="card">
@@ -441,8 +453,10 @@
           </div>
           <input id="installationId" type="hidden">
           <input id="authorizedUser" type="hidden">
-          <button id="authorizeDeviceBtn" type="button">Authorize this installation</button>
-          <p id="deviceAuthStatus" class="card-hint" role="status" aria-live="polite">Authorization opens GarlicSaves in your browser.</p>
+          <div class="settings-actions">
+            <button id="authorizeDeviceBtn" type="button">Authorize this installation</button>
+            <p id="deviceAuthStatus" class="card-hint" role="status" aria-live="polite">Authorization opens GarlicSaves in your browser.</p>
+          </div>
           <div id="deviceAuthFallback" class="device-auth-fallback" hidden>
             <p>If your browser doesn't open, copy this into the browser to authorize:</p>
             <div class="device-auth-copy-row">
@@ -499,7 +513,7 @@
       </section>
     </div>
 
-    <div id="logDock" class="log-dock">
+    <div id="logDock" class="log-dock" data-i18n-skip>
       <button id="logToggle" class="log-toggle" type="button">
         <svg class="log-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg>
         Activity Log

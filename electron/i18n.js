@@ -56,12 +56,13 @@
     const walker = document.createTreeWalker(document.body, document.defaultView.NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const node = walker.currentNode;
-      if (node.parentElement.closest('script, style, textarea')) continue;
+      if (node.parentElement.closest('script, style, textarea, [data-i18n-skip]')) continue;
       const source = node.nodeValue.trim();
       if (source) node.nodeValue = node.nodeValue.replace(source, () => t(source));
     }
     const attrs = ['placeholder', 'title', 'aria-label', 'alt'];
     for (const element of document.querySelectorAll(attrs.map(attr => `[${attr}]`).join(','))) {
+      if (element.closest('[data-i18n-skip]')) continue;
       for (const attr of attrs) {
         if (element.hasAttribute(attr)) element.setAttribute(attr, t(element.getAttribute(attr)));
       }

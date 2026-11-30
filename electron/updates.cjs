@@ -1,3 +1,4 @@
+const { fetchRemote } = require('./proxy.cjs');
 const RELEASE_API = 'https://api.github.com/repos/earthonion/GarlicTransfer/releases/latest';
 const RELEASE_URL = /^https:\/\/github\.com\/earthonion\/GarlicTransfer\/releases\/tag\/.+/;
 
@@ -19,7 +20,7 @@ function compareVersions(left, right) {
   return a.pre < b.pre ? -1 : a.pre > b.pre ? 1 : 0;
 }
 
-async function checkForUpdates(currentVersion, { fetchImpl = fetch } = {}) {
+async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url, options) => fetchRemote(url, options, proxyUrl) } = {}) {
   const response = await fetchImpl(RELEASE_API, {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'GarlicTransfer-Update-Check' },
     signal: AbortSignal.timeout(10000),

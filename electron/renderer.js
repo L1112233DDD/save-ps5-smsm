@@ -6,7 +6,7 @@ window.GarlicI18n.localizeDocument(document);
 const byId = (id) => document.getElementById(id);
 const controls = {};
 for (const id of [
-  'uiLayout', 'uiLanguage', 'oracleHost', 'interface', 'hardware', 'output', 'metadata', 'assets',
+  'uiLayout', 'uiLanguage', 'proxyUrl', 'proxyTestBtn', 'proxyTestStatus', 'oracleHost', 'interface', 'hardware', 'output', 'metadata', 'assets',
   'useRemoteOracle', 'serverUrl', 'workerKey', 'workerKeyRevision', 'installationId', 'authorizedUser', 'authorizeDeviceBtn', 'deviceAuthStatus', 'deviceAuthFallback', 'deviceAuthUrl', 'deviceAuthCopyBtn', 'deviceAuthCode', 'settingsSave', 'settingsStatus', 'appVersion', 'updateCheckBtn', 'updateOpenBtn', 'updateStatus',
   'firewallHelperBtn', 'firewallStatus',
   'consoleNetwork', 'networkStatus', 'networkRefresh', 'networkEnable', 'rememberPairing', 'rememberPairingStatus',
@@ -32,6 +32,8 @@ let consoleScanVersion = 0;
 let locatorPairingVersion = 0;
 let selectedPairingVersion = 0;
 let settingsSaveVersion = 0;
+let proxyTestPending = false;
+let proxyTestVersion = 0;
 let firmwareLimitEditVersion = 0;
 let locatedConsoles = [];
 let selectedJbConsole = null;
@@ -86,7 +88,7 @@ async function refreshCmpFiles() {
   try {
     const result = await window.saveTransfer.localSaves(assets);
     if (request === cmpFilesRequest && assets === options().assets) cmpLayout.setFiles(result.entries || []);
-  } catch (error) { appendLog(uiText`[CMP] Could not load local filenames: ${error.message}`); }
+  } catch (error) { appendLog(`[CMP] Could not load local filenames: ${error.message}`); }
 }
 
 // Function Upload Tree
@@ -150,6 +152,7 @@ function options() {
     oraclePort: 9022,
     useRemoteOracle: controls.useRemoteOracle.checked,
     serverUrl: controls.serverUrl.value.trim(),
+    proxyUrl: controls.proxyUrl.value.trim(),
     workerKey: controls.workerKey.value.trim(),
     workerKeyRevision: 2,
     installationId: controls.installationId.value,
@@ -590,7 +593,8 @@ function busy(value, { keepDialogs = false } = {}) {
   controls.discoverBtn.disabled = disabled || browseSessionActive || discoveryPending;
   controls.manualConnectBtn.disabled = disabled || browseSessionActive || manualConnectionPending;
   if (controls.jbFirmwareLimit) controls.jbFirmwareLimit.disabled = disabled || browseSessionActive;
-  controls.settingsSave.disabled = accountClosing;
+  controls.settingsSave.disabled = accountClosing || deviceAuthorizationPending;
+  controls.proxyTestBtn.disabled = accountClosing || proxyTestPending;
   controls.rememberPairing.disabled = accountClosing || pairingPreferencePending;
   controls.firewallHelperBtn.disabled = accountClosing || firewallPending;
   for (const button of document.querySelectorAll('[data-action="output"], [data-action="metadata"], [data-action="assets"]')) button.disabled = accountClosing;
@@ -656,7 +660,7 @@ function releasePcUpload(stageId = localPcUploadId) {
   if (stageId === localPcUploadId) localPcUploadId = null;
   if (!stageId) return;
   return Promise.resolve().then(() => window.saveTransfer.releaseLocalPcUpload(stageId))
-    .catch(error => appendLog(uiText`[local] Could not remove upload staging: ${error.message}`));
+    .catch(error => appendLog(`[local] Could not remove upload staging: ${error.message}`));
 }
 
 function hideImportModal() {
@@ -1094,7 +1098,7 @@ async function startUpload({ entryIds = null, userId = null, external = null } =
       status(uiText`Could not read metadata inventory: ${error.message}`);
       return;
     }
-    appendLog(uiText`[metadata] no usable previous metadata at ${previousMetadata}; fetching from console`);
+    appendLog(`[metadata] no usable previous metadata at ${previousMetadata}; fetching from console`);
   }
   pendingBrowserHost = current.clientHost;
   activeTransfer = 'upload-metadata';
@@ -1165,8 +1169,8 @@ byId('logCopyBtn').addEventListener('click', async () => {
     copied = document.execCommand('copy');
     selection.removeAllRanges();
   }
-  button.textContent = copied ? uiText('Copied!') : uiText('Copy failed');
-  setTimeout(() => { button.textContent = uiText('Copy'); }, 1500);
+  button.textContent = copied ? 'Copied!' : 'Copy failed';
+  setTimeout(() => { button.textContent = 'Copy'; }, 1500);
 });
 
 controls.discoverBtn.addEventListener('click', async () => {
@@ -1288,7 +1292,7 @@ controls.authorizeDeviceBtn.addEventListener('click', async () => {
   controls.authorizationFallback.hidden = true;
   controls.deviceAuthStatus.textContent = uiText('Starting installation authorization…');
   try {
-    const result = await window.saveTransfer.authorizeDevice({ serverUrl: controls.serverUrl.value.trim() });
+    const result = await window.saveTransfer.authorizeDevice({ serverUrl: controls.serverUrl.value.trim(), proxyUrl: controls.proxyUrl.value.trim() });
     await loadSettings();
     controls.deviceAuthStatus.textContent = uiText`Authorized${result.authorizedUser ? uiText` as ${result.authorizedUser}` : ''}. This installation has its own credential.`;
     controls.authorizationModal.close();
@@ -1309,7 +1313,7 @@ controls.authorizeDeviceBtn.addEventListener('click', async () => {
 
 function canReloadLanguage() {
   return !accountClosing && !activeTransfer && !browseSessionActive && !finishConfirmationPending
-    && !deviceAuthorizationPending && !discoveryPending && !manualConnectionPending && !firewallPending && !networkEnabling && !pairingPreferencePending && !decryptedWorkspace
+    && !deviceAuthorizationPending && !proxyTestPending && !discoveryPending && !manualConnectionPending && !firewallPending && !networkEnabling && !pairingPreferencePending && !decryptedWorkspace
     && !document.querySelector('dialog[open]');
 }
 
@@ -1333,6 +1337,41 @@ controls.rememberPairing.addEventListener('change', async () => {
   } finally {
     pairingPreferencePending = false;
     controls.rememberPairing.disabled = accountClosing;
+  }
+});
+
+for (const input of [controls.proxyUrl, controls.serverUrl]) {
+  input.addEventListener('input', () => {
+    proxyTestVersion++;
+    controls.proxyTestStatus.dataset.state = '';
+    controls.proxyTestStatus.textContent = uiText('Address changed. Test again to check this configuration.');
+  });
+}
+controls.proxyTestBtn.addEventListener('click', async () => {
+  if (accountClosing || proxyTestPending) return;
+  if (!controls.proxyUrl.value.trim()) {
+    controls.proxyTestStatus.dataset.state = 'error';
+    controls.proxyTestStatus.textContent = uiText('Enter a proxy address before testing.');
+    return;
+  }
+  const request = ++proxyTestVersion;
+  proxyTestPending = true;
+  controls.proxyTestBtn.disabled = true;
+  controls.proxyTestStatus.dataset.state = 'testing';
+  controls.proxyTestStatus.textContent = uiText('Testing proxy connection…');
+  try {
+    const result = await window.saveTransfer.testProxy({ proxyUrl: controls.proxyUrl.value.trim(), serverUrl: controls.serverUrl.value.trim() });
+    if (result.error) throw new Error(result.error);
+    if (request !== proxyTestVersion || accountClosing) return;
+    controls.proxyTestStatus.dataset.state = 'success';
+    controls.proxyTestStatus.textContent = uiText`Proxy is working. Connected to ${result.target} in ${result.elapsedMs} ms (HTTP ${result.status}). Save settings to keep this address.`;
+  } catch (error) {
+    if (request !== proxyTestVersion || accountClosing) return;
+    controls.proxyTestStatus.dataset.state = 'error';
+    controls.proxyTestStatus.textContent = uiText`Proxy test failed: ${uiText(error.message)}`;
+  } finally {
+    proxyTestPending = false;
+    controls.proxyTestBtn.disabled = accountClosing;
   }
 });
 
@@ -1375,7 +1414,7 @@ controls.settingsSave.addEventListener('click', async () => {
     if (request === settingsSaveVersion && !accountClosing) {
       controls.settingsStatus.textContent = languageChanged
         ? uiText`Language saved, but could not reload: ${error.message}`
-        : uiText`Could not save settings: ${error.message}`;
+        : uiText`Could not save settings: ${uiText(error.message)}`;
     }
   }
 });
@@ -1694,7 +1733,7 @@ window.saveTransfer.onEvent((event) => {
     browseSessionVersion++;
     dataTransferArmedHost = null;
     status(uiText`Stopped: ${event.message}\nCheck the log and the current step, then retry.`);
-    appendLog(uiText`[error] ${event.message}`);
+    appendLog(`[error] ${event.message}`);
     busy(false);
     controls.powerBtn.hidden = true;
   }

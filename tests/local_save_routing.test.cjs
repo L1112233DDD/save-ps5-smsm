@@ -25,6 +25,14 @@ async function fixture(t, { workerError = null, helperError = null, allowRemote 
   const context = vm.createContext({
     module: { exports: {} },
     require(name) {
+      if (name === './proxy.cjs') return {
+        ...actualRequire(name),
+        fetchRemote: async (...args) => {
+          calls.fetch++;
+          if (allowRemote) return fetch(...args);
+          throw new Error('Unexpected HTTP fetch in local mode');
+        },
+      };
       if (name === './local_worker.cjs') return {
         async runLocalWorkerJob(options) {
           calls.worker.push(options);
@@ -68,11 +76,6 @@ async function fixture(t, { workerError = null, helperError = null, allowRemote 
       return actualRequire(name);
     },
     process, Buffer, URL, console, setTimeout, clearTimeout, AbortController,
-    fetch: async (...args) => {
-      calls.fetch++;
-      if (allowRemote) return fetch(...args);
-      throw new Error('Unexpected HTTP fetch in local mode');
-    },
   });
   vm.runInContext(fs.readFileSync(editorPath, 'utf8'), context, { filename: editorPath });
   const common = {
