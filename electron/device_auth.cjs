@@ -1,3 +1,5 @@
+const { fetchRemote } = require('./proxy.cjs');
+
 function apiOrigin(serverUrl) {
   const origin = String(serverUrl || '').trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(origin)) throw new Error('Enter a valid GarlicSaves server URL in Settings');
@@ -15,9 +17,10 @@ async function responseJson(response) {
 
 async function authorizeDevice({
   serverUrl,
+  proxyUrl = '',
   name = 'GarlicTransfer installation',
   onPending,
-  fetchImpl = fetch,
+  fetchImpl = (url, options) => fetchRemote(url, options, proxyUrl),
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
   timeoutMs = 10 * 60 * 1000,
 }) {

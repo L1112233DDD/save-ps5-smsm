@@ -1,5 +1,7 @@
 # GarlicTransfer
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 Upload and Download PS5 saves to a latest firmware console. Without a jailbreak.
 
 **Alpha release — 0.3.36**

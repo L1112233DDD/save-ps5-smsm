@@ -8,6 +8,8 @@ const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { isIP } = require('node:net');
 const { runLocalWorkerJob } = require('./local_worker.cjs');
+const { fetchRemote, requestRemote } = require('./proxy.cjs');
+const i18n = require('./i18n.js');
 const { SaveTemps } = require('./save_temps.cjs');
 const { prepareDecryptedSave, inspectExternalWorkspace } = require('./external_save.cjs');
 const { validateReplacementKeystone, readRegionKeystone, prepareRegionWorkspace } = require('./region_prepare.cjs');
@@ -247,8 +249,8 @@ function apiOrigin(serverUrl) {
   return origin;
 }
 
-async function apiResponse(url, options) {
-  const response = await fetch(url, options);
+async function apiResponse(url, options, proxyUrl) {
+  const response = await fetchRemote(url, options, proxyUrl);
   if (!response.ok) {
     const text = await response.text();
     let message = text.slice(0, 300);
@@ -264,15 +266,12 @@ function apiHeaders(workerKey, jobToken = '') {
   return { 'X-Worker-Key': workerKey, 'X-Job-Token': jobToken };
 }
 
-async function postMultipart({ serverUrl, workerKey, operation, accountId, inputs, platform, signal, uploadIds = [] }) {
+async function postMultipart({ serverUrl, workerKey, proxyUrl, operation, accountId, inputs, platform, signal, uploadIds = [] }) {
   checkCanceled(signal);
   const crypto = require('node:crypto');
-  const http = require('node:http');
-  const https = require('node:https');
   const { once } = require('node:events');
   const boundary = `----GarlicTransfer${crypto.randomBytes(16).toString('hex')}`;
   const url = new URL(`${apiOrigin(serverUrl)}/api/v1/jobs`);
-  const transport = url.protocol === 'https:' ? https : http;
   const fields = [['operation', operation]];
   if (operation === 'decrypt') fields.push(['include_sce_sys', 'true']);
   if (operation === 'encrypt' || operation === 'resign') fields.push(['account_id', accountId]);
@@ -292,7 +291,7 @@ async function postMultipart({ serverUrl, workerKey, operation, accountId, input
   const contentLength = encodedFields.reduce((total, field) => total + Buffer.byteLength(field), 0) +
     encodedFiles.reduce((total, file) => total + Buffer.byteLength(file.header) + file.size + 2, 0) +
     Buffer.byteLength(closing);
-  const request = transport.request(url, {
+  const request = await requestRemote(url, {
     method: 'POST',
     signal,
     headers: {
@@ -300,7 +299,7 @@ async function postMultipart({ serverUrl, workerKey, operation, accountId, input
       'Content-Length': contentLength,
       'X-Worker-Key': workerKey,
     },
-  });
+  }, proxyUrl);
   const requestClosed = new Promise(resolve => request.once('close', resolve));
   const responsePromise = new Promise((resolve, reject) => {
     request.on('response', (response) => {
@@ -329,6 +328,7 @@ async function postMultipart({ serverUrl, workerKey, operation, accountId, input
     response = await responsePromise;
     checkCanceled(signal);
   } catch (error) {
+    if (proxyUrl) request.abort();
     request.destroy();
     await requestClosed;
     const earlyResponse = await Promise.race([responsePromise, Promise.resolve(null)]);
@@ -354,7 +354,7 @@ const UPLOAD_CHUNK_SIZE = 10 * 1024 * 1024;
 const MULTIPART_BODY_LIMIT = 90 * 1024 * 1024;
 const UPLOAD_RETRIES = 3;
 
-async function uploadLargeFile({ serverUrl, workerKey, selected, chunkSize, signal }) {
+async function uploadLargeFile({ serverUrl, workerKey, proxyUrl, selected, chunkSize, signal }) {
   const origin = apiOrigin(serverUrl);
   const size = fs.statSync(selected).size;
   const filename = path.basename(selected).replace(/["\r\n]/g, '_');
@@ -363,7 +363,7 @@ async function uploadLargeFile({ serverUrl, workerKey, selected, chunkSize, sign
     headers: { ...apiHeaders(workerKey), 'Content-Type': 'application/json' },
     body: JSON.stringify({ filename, total_size: size, chunk_size: chunkSize }),
     signal,
-  });
+  }, proxyUrl);
   const { upload_id: uploadId } = await initResponse.json();
   const handle = await fsPromises.open(selected, 'r');
   try {
@@ -383,7 +383,7 @@ async function uploadLargeFile({ serverUrl, workerKey, selected, chunkSize, sign
             headers: { ...apiHeaders(workerKey), 'Content-Type': 'application/octet-stream' },
             body,
             signal,
-          });
+          }, proxyUrl);
           lastError = null;
           break;
         } catch (error) {
@@ -399,7 +399,7 @@ async function uploadLargeFile({ serverUrl, workerKey, selected, chunkSize, sign
   }
   await apiResponse(`${origin}/api/upload/${uploadId}/complete`, {
     method: 'POST', headers: apiHeaders(workerKey), signal,
-  });
+  }, proxyUrl);
   return uploadId;
 }
 
@@ -419,11 +419,11 @@ async function createRemoteJob(options) {
   return postMultipart({ ...options, inputs: [], uploadIds });
 }
 
-async function downloadRemoteResult({ serverUrl, workerKey, jobId, jobToken = '', output, signal }) {
+async function downloadRemoteResult({ serverUrl, workerKey, proxyUrl, jobId, jobToken = '', output, signal }) {
   checkCanceled(signal);
   const response = await apiResponse(`${apiOrigin(serverUrl)}/api/v1/jobs/${jobId}/result`, {
     headers: apiHeaders(workerKey, jobToken), signal,
-  });
+  }, proxyUrl);
   if (!response.body) throw new Error('GarlicSaves returned an empty result');
   await fsPromises.mkdir(path.dirname(output), { recursive: true });
   const temporary = `${output}.download-${randomUUID()}`;
@@ -674,7 +674,7 @@ async function runSaveJob(options) {
           ? Buffer.from(accountId, 'hex').toString('hex')
           : accountId;
         const created = await createRemoteJob({
-          serverUrl, workerKey, operation, accountId: workerAccountId, inputs: uploadInputs, platform, signal: remoteSignal,
+          serverUrl, workerKey, proxyUrl: options.proxyUrl, operation, accountId: workerAccountId, inputs: uploadInputs, platform, signal: remoteSignal,
         });
         jobId = created.job_id;
         const jobToken = created.job_token || '';
@@ -686,7 +686,7 @@ async function runSaveJob(options) {
           checkCanceled(remoteSignal);
           const response = await apiResponse(`${apiOrigin(serverUrl)}/api/v1/jobs/${jobId}`, {
             headers: apiHeaders(workerKey, jobToken), signal: remoteSignal,
-          });
+          }, options.proxyUrl);
           const job = await response.json();
           for (const entry of (job.logs || []).slice(logCount)) {
             if (entry.msg) emit('log', { message: entry.msg });
@@ -702,7 +702,7 @@ async function runSaveJob(options) {
           await wait(pollIntervalMs, undefined, { signal: remoteSignal });
         }
         emit('status', { message: 'Downloading the result…' });
-        await downloadRemoteResult({ serverUrl, workerKey, jobId, jobToken, output: resultPath, signal: remoteSignal });
+        await downloadRemoteResult({ serverUrl, workerKey, proxyUrl: options.proxyUrl, jobId, jobToken, output: resultPath, signal: remoteSignal });
       });
     }
     if (operation === 'decrypt') {
@@ -756,13 +756,13 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
   ipcMain.handle('save-editor:choose-input', async () => {
     const result = await dialog.showOpenDialog({
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'All files', extensions: ['*'] }],
+      filters: [{ name: i18n.t('All files'), extensions: ['*'] }],
     });
     return result.canceled ? [] : result.filePaths;
   });
   // Function = Choose Region Keystone
   ipcMain.handle('save-editor:choose-keystone', async () => {
-    const result = await dialog.showOpenDialog({ title: 'Choose the destination region\'s PS5 keystone', properties: ['openFile'] });
+    const result = await dialog.showOpenDialog({ title: i18n.t("Choose the destination region's PS5 keystone"), properties: ['openFile'] });
     return result.canceled || !result.filePaths[0] ? null : readRegionKeystone(result.filePaths[0]);
   });
   ipcMain.handle('save-editor:read-keystone', (_event, filename) => readRegionKeystone(filename));
@@ -804,7 +804,7 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
   ipcMain.handle('save-editor:replace', (event, { root, path: relative }) => useWorkspace(event, root, async () => {
     const target = await prepareWorkspaceReplacement(root, relative);
     const result = await dialog.showOpenDialog({
-      title: `Replace ${path.basename(target.selected)}`,
+      title: i18n.t`Replace ${path.basename(target.selected)}`,
       properties: ['openFile'],
     });
     if (result.canceled) return null;
@@ -959,6 +959,7 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
         const output = path.join(temp.directory, 'result.zip');
         await runSaveJob(jobOptions(event, {
           serverUrl: options.serverUrl, workerKey: options.workerKey, useRemoteOracle: options.useRemoteOracle,
+          proxyUrl: options.proxyUrl,
           oracleHost: options.oracleHost, operation: 'encrypt', platform: 'ps5', workspace,
           output, accountId, useCurrentAccount: useCurrent, targetTitleId,
           replacementKeystone: options.replacementKeystone,

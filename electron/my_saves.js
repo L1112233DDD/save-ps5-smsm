@@ -410,10 +410,10 @@ async function runMyOperation(action) {
     if (myCancelOperation === operation) {
       myStatus(uiText('Save operation canceled.'));
       status(uiText('Save operation canceled.'));
-      myLog(uiText('Save operation canceled.'));
+      myLog('Save operation canceled.');
     } else {
-      myStatus(error.message);
-      myLog(uiText`Error: ${error.message}`);
+      myStatus(error.uiMessage || uiText(error.message));
+      myLog(`Error: ${error.message}`);
     }
     return null;
   } finally {
@@ -477,7 +477,7 @@ function localSaveOptions(save = selectedLocalSave) {
 // Function = Save Options
 function saveJobOptions() {
   const current = options();
-  return { serverUrl: current.serverUrl, workerKey: current.workerKey,
+  return { serverUrl: current.serverUrl, workerKey: current.workerKey, proxyUrl: current.proxyUrl,
     useRemoteOracle: current.useRemoteOracle, oracleHost: current.oracleHost };
 }
 
@@ -485,7 +485,7 @@ function saveJobOptions() {
 async function releaseSaveTemporary(id) {
   if (!id || typeof window.saveEditor.releaseTemporary !== 'function') return;
   try { await window.saveEditor.releaseTemporary(id); }
-  catch (error) { myLog(uiText`Could not clear temporary save files: ${error.message}`); }
+  catch (error) { myLog(`Could not clear temporary save files: ${error.message}`); }
 }
 
 // Function = Empty Source
@@ -866,7 +866,7 @@ async function loadLocalProfiles() {
   const root = profileRoot || options().output;
   const [result, pcState] = await Promise.all([
     window.saveTransfer.localProfiles(root).catch(error => {
-      myLog(uiText`Console profiles unavailable: ${error.message}`);
+      myLog(`Console profiles unavailable: ${error.message}`);
       return { profiles: [] };
     }),
     typeof window.saveTransfer.localPcState === 'function' ? window.saveTransfer.localPcState() : localPcInventory,
@@ -942,7 +942,7 @@ async function refreshMySaves(inventory) {
     myControls.selectedSavePanel.hidden = !selectedLocalSave;
   }
   renderMySaves();
-  for (const warning of result.warnings || []) myLog(uiText`Skipped invalid save metadata: ${warning}`);
+  for (const warning of result.warnings || []) myLog(`Skipped invalid save metadata: ${warning}`);
   return mySaves.length;
 }
 
@@ -1384,7 +1384,7 @@ async function replaceWorkspaceFile(file) {
       } catch (error) {
         hideEditorWindow();
         editorNotice = ' Select the file again to retry opening it.';
-        myLog(uiText`Replaced ${path}, but could not open it in the editor: ${error.message}`);
+        myLog(`Replaced ${path}, but could not open it in the editor: ${error.message}`);
       }
     } else hideEditorWindow();
   } else if (selectedWorkspaceFile) {
@@ -1392,7 +1392,7 @@ async function replaceWorkspaceFile(file) {
   }
   renderWorkspace();
   myStatus(uiText`${path} replaced in the decrypted workspace.${editorNotice}`);
-  myLog(uiText`Replaced ${path} in the decrypted workspace.`);
+  myLog(`Replaced ${path} in the decrypted workspace.`);
 }
 
 // Function = Export File
@@ -1412,7 +1412,7 @@ async function deleteWorkspaceFile(file) {
   if (!result || root !== decryptedWorkspace) return;
   workspaceDetails = result;
   workspaceModified = true;
-  myLog(uiText`Deleted ${current.path} from the decrypted workspace.`);
+  myLog(`Deleted ${current.path} from the decrypted workspace.`);
   if (selectedWorkspaceFile?.path === current.path) {
     hideEditorWindow();
   }
@@ -1460,7 +1460,7 @@ async function decryptInputs(inputs, { external = false } = {}) {
   if (!result) return false;
   await openSaveWorkspace(result, external, false);
   myStatus(uiText('Your save is decrypted. Select a file to edit, or export the decrypted ZIP.'));
-  myLog(uiText('Decrypted files are ready to edit.'));
+  myLog('Decrypted files are ready to edit.');
   return true;
 }
 
@@ -1662,7 +1662,7 @@ async function uploadCurrentSave() {
   if (accountClosing) {
     if (selection.external?.stageId) {
       try { await window.saveTransfer.releaseLocalPcUpload(selection.external.stageId); }
-      catch (error) { myLog(uiText`Could not remove upload staging: ${error.message}`); }
+      catch (error) { myLog(`Could not remove upload staging: ${error.message}`); }
     }
     return;
   }
@@ -1763,7 +1763,7 @@ myControls.confirmResignBtn.addEventListener('click', () => runMyOperation(async
   if (result) {
     myControls.resignPanel.hidden = true;
     myStatus(uiText`Resigned save exported to ${result.output}`);
-    myLog(uiText`Resigned copy: ${result.output}`);
+    myLog(`Resigned copy: ${result.output}`);
   }
 }));
 
@@ -1821,10 +1821,10 @@ async function encryptExternalToPc(accountOptions) {
     workspaceModified = false;
     if (localPcMode) {
       try { await refreshMySaves(); }
-      catch (error) { myLog(uiText`Could not refresh Local PC: ${error.message}`); }
+      catch (error) { myLog(`Could not refresh Local PC: ${error.message}`); }
     }
     myStatus(uiText`Saved ${result.saveCount} encrypted save(s) to ${root}.`);
-    for (const destination of result.paths) myLog(uiText`Encrypted copy: ${destination}`);
+    for (const destination of result.paths) myLog(`Encrypted copy: ${destination}`);
     return result;
   }
   return null;
@@ -1869,7 +1869,7 @@ async function encryptWorkspace() {
       });
       if (pc) backup = replacement?.backup;
       await refreshMySaves();
-      if (backup) myLog(uiText`Backup: ${backup}`);
+      if (backup) myLog(`Backup: ${backup}`);
     } finally { await releaseSaveTemporary(result.temporaryId); }
   } else {
     const output = await window.saveEditor.chooseOutput(batch
@@ -1892,7 +1892,7 @@ async function encryptWorkspace() {
       : batch ? uiText`${saves.length} encrypted saves exported to ${result.output}. Extract the ZIP and add its saves to Local files to upload.`
       : targetTitleId ? uiText`Encrypted save for ${targetTitleId} exported to ${result.output}. Add it under ${targetTitleId} to upload.`
       : uiText`Encrypted save exported to ${result.output}`);
-    myLog(replaceOriginal ? uiText`Encrypted save updated: ${selectedLocalSave.file.file}` : uiText`Encrypted copy: ${result.output}`);
+    myLog(replaceOriginal ? `Encrypted save updated: ${selectedLocalSave.file.file}` : `Encrypted copy: ${result.output}`);
   }
   return result;
 }
@@ -1984,7 +1984,9 @@ async function saveCurrentEditorFile(keepOpen = true) {
     } catch (error) {
       hideEditorWindow();
       renderWorkspace();
-      throw new Error(uiText`Saved ${path}, but could not reopen it: ${error.message}`);
+      throw Object.assign(new Error(`Saved ${path}, but could not reopen it: ${error.message}`), {
+        uiMessage: uiText`Saved ${path}, but could not reopen it: ${error.message}`,
+      });
     }
   }
   if (keepOpen) updateEditorByteCount();
@@ -2029,8 +2031,26 @@ document.addEventListener('local-save-replaced', async () => {
   myStatus(localPcMode ? uiText('PC save replaced. A backup is available.') : uiText('Save replaced and its upload metadata refreshed.'));
 });
 
+function saveOperationStatus(message) {
+  let match = /^(Preparing) (decrypt|encrypt|resign)…$/.exec(message);
+  if (match) return uiText`Preparing ${uiText(match[2])}…`;
+  match = /^Uploading (encrypted save|save files)…$/.exec(message);
+  if (match) return uiText`Uploading ${uiText(match[1])}…`;
+  match = /^(decrypt|encrypt|resign): (.+)$/.exec(message);
+  if (match) return uiText`${uiText(match[1])}: ${uiText(match[2])}`;
+  match = /^Encrypting Save (\d+) of (\d+): ([\s\S]+)$/.exec(message);
+  if (match) return uiText`Encrypting save ${match[1]} of ${match[2]}: ${match[3]}`;
+  match = /^Save (\d+) of (\d+): (.*?) — ([\s\S]+)$/.exec(message);
+  if (match) return uiText`Save ${match[1]} of ${match[2]}: ${match[3]} — ${saveOperationStatus(match[4])}`;
+  match = /^Collecting (\d+) encrypted saves…$/.exec(message);
+  if (match) return uiText`Collecting ${match[1]} encrypted saves…`;
+  match = /^(\d+) encrypted saves are ready\.$/.exec(message);
+  if (match) return uiText`${match[1]} encrypted saves are ready.`;
+  return uiText(message);
+}
+
 window.saveEditor.onEvent((event) => {
-  if (event.type === 'status') myStatus(uiText(event.message));
+  if (event.type === 'status') myStatus(saveOperationStatus(event.message));
   if (event.type === 'log') myLog(event.message);
   if (event.type === 'error') myStatus(event.message);
 });

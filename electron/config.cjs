@@ -4,13 +4,14 @@ const path = require('node:path');
 const { app } = require('electron');
 const { defaultDownloads } = require('./paths.cjs');
 const { DEFAULT_JB_FIRMWARE, normalizeFirmwareLimit } = require('./console_info.js');
+const { normalizeProxyUrl } = require('./proxy.cjs');
 const i18n = require('./i18n.js');
 require('./locales/zh-CN.js');
 const configPath = app.isPackaged
   ? path.join(app.getPath('userData'), 'config.ini')
   : path.join(__dirname, '..', 'config.ini');
 const fields = [
-  'useRemoteOracle', 'serverUrl', 'workerKey', 'workerKeyRevision', 'oracleHost', 'oraclePort',
+  'useRemoteOracle', 'serverUrl', 'proxyUrl', 'workerKey', 'workerKeyRevision', 'oracleHost', 'oraclePort',
   'interface', 'hardware', 'output', 'metadata', 'assets',
   'userId', 'titleId', 'entryId', 'userName', 'sourcePort', 'dataPort', 'discoveryPort', 'preferIpv6', 'rememberPairing',
   'uploadDisplayName', 'uiLayout', 'jbFirmwareLimit', 'uiLanguage', 'installationId', 'authorizedUser', 'ipv6DefaultRevision',
@@ -18,6 +19,7 @@ const fields = [
 const defaults = {
   useRemoteOracle: true,
   serverUrl: 'https://garlicsaves.com',
+  proxyUrl: '',
   workerKey: '',
   workerKeyRevision: 2,
   oracleHost: '192.168.0.125',
@@ -101,6 +103,7 @@ function saveSettings(settings) {
   const previous = loadSettings();
   const limit = settings.jbFirmwareLimit === undefined ? previous.jbFirmwareLimit : normalizeFirmwareLimit(settings.jbFirmwareLimit);
   const rememberPairing = settings.rememberPairing === undefined ? previous.rememberPairing : Boolean(settings.rememberPairing);
+  const proxyUrl = normalizeProxyUrl(settings.proxyUrl ?? previous.proxyUrl);
   if (!limit) throw new Error(`Enter the JB firmware limit as major.minor, for example ${DEFAULT_JB_FIRMWARE}.`);
   const lines = ['; GarlicTransfer settings'];
   for (const field of fields) {
@@ -109,6 +112,7 @@ function saveSettings(settings) {
       : field === 'workerKeyRevision' ? defaults.workerKeyRevision
       : field === 'ipv6DefaultRevision' ? defaults.ipv6DefaultRevision
       : field === 'rememberPairing' ? rememberPairing
+      : field === 'proxyUrl' ? proxyUrl
       : field === 'useRemoteOracle' ? Boolean(settings[field]) : field === 'jbFirmwareLimit' ? limit : settings[field];
     lines.push(`${field}=${value ?? ''}`);
   }

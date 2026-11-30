@@ -1,4 +1,5 @@
 const net = require('node:net');
+const { fetchRemote } = require('./proxy.cjs');
 
 function apiBase(serverUrl) {
   return serverUrl.replace(/\/+$/, '');
@@ -13,28 +14,28 @@ async function responseJson(response) {
   }
 }
 
-async function submitDerivation(serverUrl, workerKey, clientValue, serverValue) {
+async function submitDerivation(serverUrl, workerKey, clientValue, serverValue, proxyUrl) {
   const form = new FormData();
   form.append('operation', 'ppr_derive');
   form.append('client_value', clientValue);
   form.append('server_value', serverValue);
-  const response = await fetch(`${apiBase(serverUrl)}/api/v1/jobs`, {
+  const response = await fetchRemote(`${apiBase(serverUrl)}/api/v1/jobs`, {
     method: 'POST',
     headers: { 'X-Worker-Key': workerKey },
     body: form,
-  });
+  }, proxyUrl);
   const data = await responseJson(response);
   if (!response.ok) throw new Error(data.error || `HTOS rejected the derivation (${response.status})`);
   if (!data.job_id) throw new Error('HTOS did not return a job ID');
   return { jobId: data.job_id, jobToken: data.job_token || '' };
 }
 
-async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog) {
+async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, proxyUrl) {
   const deadline = Date.now() + 120000;
   while (Date.now() < deadline) {
-    const response = await fetch(`${apiBase(serverUrl)}/api/v1/jobs/${jobId}`, {
+    const response = await fetchRemote(`${apiBase(serverUrl)}/api/v1/jobs/${jobId}`, {
       headers: { 'X-Worker-Key': workerKey, 'X-Job-Token': jobToken },
-    });
+    }, proxyUrl);
     const data = await responseJson(response);
     if (!response.ok) throw new Error(data.error || 'Could not read the derivation job');
     for (const entry of data.logs || []) {
@@ -44,9 +45,9 @@ async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog) {
     if (data.status === 'failed') throw new Error(data.error || 'The volunteer worker failed');
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  const response = await fetch(`${apiBase(serverUrl)}/api/v1/jobs/${jobId}/result`, {
+  const response = await fetchRemote(`${apiBase(serverUrl)}/api/v1/jobs/${jobId}/result`, {
     headers: { 'X-Worker-Key': workerKey, 'X-Job-Token': jobToken },
-  });
+  }, proxyUrl);
   const data = await responseJson(response);
   if (!response.ok) throw new Error(data.error || 'Could not download the derivation result');
   for (const name of ['key1', 'key2', 'nonce1', 'nonce2']) {
@@ -64,7 +65,7 @@ async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog) {
   ]);
 }
 
-async function startRemoteOracle({ serverUrl, workerKey, onLog }) {
+async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, onLog }) {
   const sockets = new Set();
   const server = net.createServer({ allowHalfOpen: true }, (socket) => {
     sockets.add(socket);
@@ -78,9 +79,9 @@ async function startRemoteOracle({ serverUrl, workerKey, onLog }) {
       const clientValue = input.subarray(0, 16).toString('hex');
       const serverValue = input.subarray(16, 32).toString('hex');
       (async () => {
-        const { jobId, jobToken } = await submitDerivation(serverUrl, workerKey, clientValue, serverValue);
+        const { jobId, jobToken } = await submitDerivation(serverUrl, workerKey, clientValue, serverValue, proxyUrl);
         onLog(`[oracle] submitted PPR job ${jobId}`);
-        const result = await derivationResult(serverUrl, workerKey, jobId, jobToken, onLog);
+        const result = await derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, proxyUrl);
         socket.end(result);
       })().catch((error) => {
         onLog(`[oracle] ${error.message}`);

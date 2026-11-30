@@ -94,6 +94,48 @@ test('Chinese renderer localizes settings, markup, and dynamic status and saves 
   assert.match(byId('rememberPairingHint').textContent, /下次启动自动复用/);
   assert.equal(byId('rememberPairing').closest('.page').id, 'consolePage');
   assert.equal(byId('settingsPage').querySelector('#rememberPairing'), null);
+  assert.equal(byId('proxyTestBtn').textContent, '测试代理');
+  assert.equal(byId('reRegionHeading').textContent, '更改地区');
+  assert.match(byId('logToggle').textContent, /活动日志/);
+  assert.equal(byId('logCopyBtn').textContent, '复制');
+  dom.window.cmpFixture.emit({ type: 'error', message: 'Connection failed' });
+  assert.match(byId('log').textContent, /\[error\] Connection failed/);
+  assert.doesNotMatch(byId('log').textContent, /错误/);
+  await dom.window.eval("runMyOperation(async () => { throw new Error('worker failed'); })");
+  assert.match(byId('mySavesLog').textContent, /Error: worker failed/);
+  assert.equal(dom.window.eval("saveOperationStatus('Preparing decrypt…')"), '正在准备解密…');
+  assert.equal(dom.window.eval("saveOperationStatus('encrypt: queued')"), '加密：排队中');
+  assert.equal(dom.window.eval("saveOperationStatus('Save 2 of 3: Folder/PPSA12345 — Uploading save files…')"),
+    '第 2／3 个存档：Folder/PPSA12345 — 正在上传存档文件…');
+
+  byId('proxyTestBtn').click();
+  assert.equal(byId('proxyTestStatus').textContent, '请先填写代理地址。');
+  let finishTest;
+  dom.window.saveTransfer.testProxy = () => new Promise(resolve => { finishTest = resolve; });
+  byId('proxyUrl').value = 'http://127.0.0.1:7890';
+  byId('proxyTestBtn').click();
+  assert.equal(byId('proxyTestBtn').disabled, true);
+  byId('proxyUrl').value = 'http://127.0.0.1:7891';
+  byId('proxyUrl').dispatchEvent(new dom.window.Event('input'));
+  finishTest({ target: 'https://server.test', elapsedMs: 12, status: 200 });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(byId('proxyTestStatus').textContent, '地址已修改，请重新测试当前配置。');
+  assert.equal(byId('proxyTestBtn').disabled, false);
+  dom.window.saveTransfer.testProxy = async options => {
+    assert.equal(options.proxyUrl, 'http://127.0.0.1:7891');
+    return { target: 'https://server.test', elapsedMs: 12, status: 200 };
+  };
+  byId('proxyTestBtn').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(byId('proxyTestStatus').textContent, /代理已生效.*12 毫秒/);
+  dom.window.saveTransfer.testProxy = async () => { throw new Error('connection refused'); };
+  byId('proxyTestBtn').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(byId('proxyTestStatus').textContent, '代理测试失败：connection refused');
+  dom.window.saveTransfer.testProxy = async () => ({ error: 'net::ERR_PROXY_CONNECTION_FAILED' });
+  byId('proxyTestBtn').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(byId('proxyTestStatus').textContent, '代理测试失败：无法连接代理，请检查代理地址和端口。');
 
   document.querySelector('[data-page="console"]').click();
   byId('rememberPairing').click();
@@ -107,6 +149,7 @@ test('Chinese renderer localizes settings, markup, and dynamic status and saves 
   byId('settingsSave').click();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(dom.window.cmpFixture.settings.uiLanguage, 'en');
+  assert.equal(dom.window.cmpFixture.settings.proxyUrl, 'http://127.0.0.1:7891');
   assert.equal(dom.window.cmpFixture.settings.rememberPairing, true);
   assert.equal(byId('settingsStatus').textContent, '设置已保存到 config.ini。');
 
