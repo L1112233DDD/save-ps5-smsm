@@ -31,7 +31,7 @@ async function submitDerivation(serverUrl, workerKey, clientValue, serverValue, 
 }
 
 async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, proxyUrl) {
-  const deadline = Date.now() + 120000;
+  const deadline = Date.now() + 600000;
   while (Date.now() < deadline) {
     const response = await fetchRemote(`${apiBase(serverUrl)}/api/v1/jobs/${jobId}`, {
       headers: { 'X-Worker-Key': workerKey, 'X-Job-Token': jobToken },
