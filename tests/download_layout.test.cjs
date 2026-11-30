@@ -48,6 +48,43 @@ test('editor backup stays outside the save folder and PS4 companion lookup works
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+function localFileHandler(root) {
+  const { registerSaveEditor } = require('../electron/save_editor.cjs');
+  const handlers = new Map();
+  registerSaveEditor({ ipcMain: { handle: (name, handler) => handlers.set(name, handler) }, app: { getPath: () => root }, dialog: {}, shell: {}, python: 'python3', resourceRoot: root, workDir: root });
+  return handlers.get('save-editor:local-file');
+}
+
+function downloadedSave(root, title, name, entryId) {
+  const savedir = path.join(root, 'Saves', '18c60ea2', title);
+  const metadir = path.join(root, 'Transfer-Metadata', String(entryId));
+  fs.mkdirSync(savedir, { recursive: true }); fs.mkdirSync(metadir, { recursive: true });
+  fs.writeFileSync(path.join(metadir, 'manifest.json'), JSON.stringify({ [entryId]: { files: [{ file: name, path: `/user/home/18c60ea2/savedata/${title}/${name}` }] } }));
+  fs.writeFileSync(path.join(savedir, name), 'save');
+  return savedir;
+}
+
+test('PS4 sealed key is found with the console naming (sdimg_<NAME> + <NAME>.bin)', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'garlic-sealed-'));
+  try {
+    // Data Transfer keeps the console's names: only the image carries sdimg_.
+    const savedir = downloadedSave(root, 'CUSA12345', 'sdimg_SAVEDATA00', 12);
+    fs.writeFileSync(path.join(savedir, 'SAVEDATA00.bin'), Buffer.alloc(96));
+    const files = await localFileHandler(root)(null, { assets: root, entryId: 12, filename: 'sdimg_SAVEDATA00' });
+    assert.deepEqual(files, [path.join(savedir, 'sdimg_SAVEDATA00'), path.join(savedir, 'SAVEDATA00.bin')]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('PS5 saves whose names end in .bin are not mistaken for sealed keys', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'garlic-sealed-'));
+  try {
+    const savedir = downloadedSave(root, 'PPSA12345', 'sdimg_System.bin', 13);
+    fs.writeFileSync(path.join(savedir, 'sdimg_KL1SaveData.bin'), 'another save image');
+    const files = await localFileHandler(root)(null, { assets: root, entryId: 13, filename: 'sdimg_System.bin' });
+    assert.deepEqual(files, [path.join(savedir, 'sdimg_System.bin')]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test('stale or damaged index falls back to the individual manifest', () => {
   const { readManifestEntry } = require('../electron/download_layout.cjs');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'garlic-index-'));

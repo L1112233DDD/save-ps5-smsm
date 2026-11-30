@@ -781,7 +781,13 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
     }
     const selected = localSaveFile(assets, entryId, filename);
     const paths = [selected];
-    if (fs.existsSync(`${selected}.bin`)) paths.push(`${selected}.bin`);
+    // PS4 sealed key: export naming (<NAME> + <NAME>.bin) or the console's own
+    // naming kept by Data Transfer (sdimg_<NAME> + <NAME>.bin). Same order as
+    // the worker's find_ps4_companion_bin.
+    const stem = path.basename(selected).replace(/^sdimg_/, '');
+    const key = [`${selected}.bin`, path.join(path.dirname(selected), `${stem}.bin`)]
+      .find(candidate => fs.existsSync(candidate));
+    if (key) paths.push(key);
     return paths;
   });
   ipcMain.handle('save-editor:info', (event, root) => useWorkspace(event, root, () => workspaceInfo(root, undefined, titleName)));
