@@ -5,6 +5,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -84,6 +85,64 @@ class SaveEditorZipTests(unittest.TestCase):
             (workspace / "link").symlink_to(root / "target")
             with self.assertRaisesRegex(ValueError, "links are not supported"):
                 pack_workspace(workspace, root / "packed.zip")
+
+    def test_extract_and_pack_preserve_timestamps_and_ignore_unset_dates(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive = root / "dated.zip"
+            dos_dt = (2024, 5, 1, 12, 34, 56)
+            expected_dos = time.mktime((*dos_dt, -1, -1, -1))
+            ut_epoch = 1709139413  # 2024-02-28 16:56:53 UTC (odd second)
+
+            with ZipFile(archive, "w") as output:
+                dos_info = ZipInfo("DATA/dos.dat", date_time=dos_dt)
+                output.writestr(dos_info, b"dos")
+
+                ut_info = ZipInfo("DATA/ut.dat", date_time=(1999, 1, 1, 0, 0, 0))
+                ut_info.extra = struct.pack("<HHBI", 0x5455, 5, 1, ut_epoch)
+                output.writestr(ut_info, b"ut")
+
+                sentinel_info = ZipInfo("DATA/sentinel.dat", date_time=(1980, 1, 1, 0, 0, 0))
+                output.writestr(sentinel_info, b"sentinel")
+
+                zeroed_info = ZipInfo("DATA/zeroed.dat", date_time=(1980, 1, 1, 0, 0, 0))
+                output.writestr(zeroed_info, b"zeroed")
+
+            raw = bytearray(archive.read_bytes())
+            with ZipFile(archive) as check:
+                lh_off = check.getinfo("DATA/zeroed.dat").header_offset
+            raw[lh_off + 10:lh_off + 14] = b"\x00\x00\x00\x00"
+            cd_sig = raw.index(b"PK\x01\x02")
+            target_name = b"DATA/zeroed.dat"
+            cd_entry = raw.index(target_name, cd_sig) - 46
+            raw[cd_entry + 12:cd_entry + 16] = b"\x00\x00\x00\x00"
+            archive.write_bytes(raw)
+
+            with ZipFile(archive) as check:
+                self.assertEqual(check.getinfo("DATA/zeroed.dat").date_time, (1980, 0, 0, 0, 0, 0))
+
+            now = time.time()
+            workspace = extract_archive(archive, root / "workspace")
+            self.assertEqual(int((workspace / "DATA" / "dos.dat").stat().st_mtime), int(expected_dos))
+            self.assertEqual(int((workspace / "DATA" / "ut.dat").stat().st_mtime), ut_epoch)
+            self.assertGreater((workspace / "DATA" / "sentinel.dat").stat().st_mtime, now - 10)
+            self.assertGreater((workspace / "DATA" / "zeroed.dat").stat().st_mtime, now - 10)
+
+            packed = pack_workspace(workspace, root / "packed.zip")
+            with ZipFile(packed) as result:
+                self.assertEqual(result.getinfo("DATA/dos.dat").date_time, dos_dt)
+                expected_ut_lt = time.localtime(ut_epoch)
+                self.assertEqual(
+                    result.getinfo("DATA/ut.dat").date_time,
+                    (
+                        expected_ut_lt.tm_year,
+                        expected_ut_lt.tm_mon,
+                        expected_ut_lt.tm_mday,
+                        expected_ut_lt.tm_hour,
+                        expected_ut_lt.tm_min,
+                        expected_ut_lt.tm_sec & ~1,
+                    ),
+                )
 
 
 
@@ -315,6 +374,35 @@ class LocalWorkerZipTests(unittest.TestCase):
                     self.assertEqual(data["bytes"], archive.stat().st_size)
                     self.assert_stored_classic(archive)
 
+    def test_local_packing_preserves_timestamps(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            workspace = root / "workspace"
+            workspace.mkdir()
+            expected_dt = (2024, 6, 15, 9, 30, 12)
+            expected_ts = time.mktime((*expected_dt, -1, -1, -1))
+            save = workspace / "save.dat"
+            save.write_bytes(b"payload")
+            os.utime(save, (expected_ts, expected_ts))
+
+            local_ws_zip = pack_local_workspace(workspace, root / "local_ws.zip")
+            self.assert_stored_classic(local_ws_zip)
+            with ZipFile(local_ws_zip) as result:
+                self.assertEqual(result.getinfo("save.dat").date_time, expected_dt)
+
+            src_zip = root / "source.zip"
+            with ZipFile(src_zip, "w") as output:
+                output.writestr(ZipInfo("from_zip.bin", date_time=(2023, 11, 2, 18, 4, 22)), b"zipdata")
+            from_inputs = pack_local_inputs(root / "local_inputs.zip", [src_zip])
+            self.assert_stored_classic(from_inputs)
+            with ZipFile(from_inputs) as result:
+                self.assertEqual(result.getinfo("from_zip.bin").date_time, (2023, 11, 2, 18, 4, 22))
+
+            from_raw = pack_local_inputs(root / "local_raw.zip", [save])
+            self.assert_stored_classic(from_raw)
+            with ZipFile(from_raw) as result:
+                self.assertEqual(result.getinfo("save.dat").date_time, expected_dt)
+
 
 class BatchResultZipTests(unittest.TestCase):
     def make_result(self, root, label, name=None, title="PPSA54321", content=b"GFP5encrypted"):
@@ -460,6 +548,18 @@ class BatchResultZipTests(unittest.TestCase):
                                       str(manifest), str(output)], check=True, capture_output=True, text=True)
             self.assertEqual(json.loads(process.stdout),
                              {"archive": str(output), "bytes": output.stat().st_size, "count": 2})
+
+    def test_bundle_results_preserves_entry_timestamps(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            expected_dt = (2024, 7, 4, 15, 20, 10)
+            archive = root / "one.zip"
+            with ZipFile(archive, "w") as zf:
+                zf.writestr(ZipInfo("sdimg_one", date_time=expected_dt), b"GFP5save")
+            result = {"archive": str(archive), "titleId": "PPSA54321", "encryptedName": "sdimg_one"}
+            output = bundle_results(self.manifest(root, [result]), root / "combined.zip")
+            with ZipFile(output) as bundled:
+                self.assertEqual(bundled.getinfo("PPSA54321/sdimg_one").date_time, expected_dt)
 
 
 if __name__ == "__main__":

@@ -5,11 +5,79 @@ import json
 import os
 import re
 import stat
+import struct
 import tempfile
 import threading
+import time
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import zipfile
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
+
+
+_MIN_VALID_ZIP_EPOCH = 315619200  # 1980-01-02 00:00:00 UTC (>= 1980 in all timezones)
+
+
+def _parse_extended_timestamp(extra):
+    pos = 0
+    end = len(extra)
+    while pos + 4 <= end:
+        header_id, size = struct.unpack_from("<HH", extra, pos)
+        data_end = pos + 4 + size
+        if data_end > end:
+            break
+        if header_id == 0x5455 and size >= 5 and (extra[pos + 4] & 0x01):
+            ts = struct.unpack_from("<I", extra, pos + 5)[0]
+            return float(ts) if ts >= _MIN_VALID_ZIP_EPOCH else None
+        pos = data_end
+    return None
+
+
+def _valid_dos_date_time(date_time):
+    if not isinstance(date_time, tuple) or len(date_time) != 6 or date_time == (1980, 1, 1, 0, 0, 0):
+        return False
+    year, month, day, hour, minute, second = date_time
+    return (
+        1980 <= year <= 2107
+        and 1 <= month <= 12
+        and 1 <= day <= 31
+        and 0 <= hour <= 23
+        and 0 <= minute <= 59
+        and 0 <= second <= 59
+    )
+
+
+def _zip_entry_mtime(item):
+    if item.extra:
+        ts = _parse_extended_timestamp(item.extra)
+        if ts is not None:
+            return ts
+    if _valid_dos_date_time(item.date_time):
+        try:
+            ts = time.mktime((*item.date_time, -1, -1, -1))
+            if time.localtime(ts).tm_year >= 1980:
+                return ts
+        except (OverflowError, OSError, ValueError):
+            return None
+    return None
+
+
+def apply_zip_mtime(path, item):
+    mtime = _zip_entry_mtime(item)
+    if mtime is not None:
+        try:
+            os.utime(path, (mtime, mtime))
+        except OSError:
+            pass
+
+
+def _dos_date_time_from_mtime(mtime):
+    try:
+        lt = time.localtime(mtime)
+    except (OverflowError, OSError, ValueError):
+        return (1980, 1, 1, 0, 0, 0)
+    if 1980 <= lt.tm_year <= 2107:
+        return (lt.tm_year, lt.tm_mon, lt.tm_mday, lt.tm_hour, lt.tm_min, lt.tm_sec)
+    return (1980, 1, 1, 0, 0, 0)
 
 
 def archive_parts(name):
@@ -61,6 +129,7 @@ def extract_archive(archive, workspace, portable=False):
             with source.open(item) as input_stream, destination.open("xb") as output_stream:
                 while chunk := input_stream.read(0x200000):
                     output_stream.write(chunk)
+            apply_zip_mtime(destination, item)
     return workspace
 
 
@@ -118,7 +187,7 @@ class LocalEntries:
         self.explicit_directories = set()
         self.bytes = 22
 
-    def add(self, name, size, directory, opener=None, mode=0):
+    def add(self, name, size, directory, opener=None, mode=0, date_time=None):
         name = local_archive_name(name, directory)
         if size < 0 or size > CLASSIC_ZIP_SIZE or (directory and size):
             raise ValueError(f"invalid local archive file size: {name!r}")
@@ -143,7 +212,7 @@ class LocalEntries:
         self.bytes += size + 76 + 2 * len(name.encode("utf-8"))
         if len(self.entries) >= CLASSIC_ZIP_ENTRIES or self.bytes > CLASSIC_ZIP_SIZE:
             raise ValueError("the local worker requires a classic ZIP smaller than 4 GiB with at most 65535 entries")
-        self.entries.append((name, size, directory, opener, mode))
+        self.entries.append((name, size, directory, opener, mode, date_time))
 
 
 # Function Local Reading
@@ -177,8 +246,10 @@ def write_local_archive(entries, archive):
             zipfile.ZIP64_LIMIT = CLASSIC_ZIP_SIZE * 2
             try:
                 with ZipFile(temporary, "w", compression=ZIP_STORED, allowZip64=False) as output:
-                    for name, size, directory, opener, mode in entries.entries:
+                    for name, size, directory, opener, mode, date_time in entries.entries:
                         item = ZipInfo(name)
+                        if _valid_dos_date_time(date_time):
+                            item.date_time = date_time
                         item.compress_type = ZIP_STORED
                         item.file_size = size
                         item.external_attr = (mode or (stat.S_IFDIR | 0o755 if directory else stat.S_IFREG | 0o644)) << 16
@@ -231,7 +302,8 @@ def pack_local_workspace(workspace, archive):
                 raise ValueError(f"workspace links or special files are not supported: {path}")
             size = details.st_size
             entries.add(path.relative_to(root).as_posix(), size, False,
-                        lambda path=path, size=size: open_local_file(path, size), details.st_mode)
+                        lambda path=path, size=size: open_local_file(path, size), details.st_mode,
+                        date_time=_dos_date_time_from_mtime(details.st_mtime))
     return write_local_archive(entries, archive)
 
 
@@ -258,13 +330,15 @@ def pack_local_inputs(archive, inputs):
                     directory = item.is_dir() or kind == stat.S_IFDIR
                     file_count += not directory
                     entries.add(item.filename, item.file_size, directory,
-                                lambda source=source, item=item: source.open(item), mode)
+                                lambda source=source, item=item: source.open(item), mode,
+                                date_time=item.date_time)
                 if not file_count:
                     raise ValueError(f"ZIP input contains no save files: {selected.name}")
             else:
                 size = details.st_size
                 entries.add(selected.name, size, False,
-                            lambda selected=selected, size=size: open_local_file(selected, size), details.st_mode)
+                            lambda selected=selected, size=size: open_local_file(selected, size), details.st_mode,
+                            date_time=_dos_date_time_from_mtime(details.st_mtime))
         return write_local_archive(entries, archive)
 
 
@@ -329,6 +403,8 @@ def bundle_results(manifest, archive):
             with ZipFile(temporary, "w", compression=ZIP_STORED, allowZip64=True) as output:
                 for destination, source, item in entries:
                     info = ZipInfo(destination)
+                    if _valid_dos_date_time(item.date_time):
+                        info.date_time = item.date_time
                     info.compress_type = ZIP_STORED
                     info.file_size = item.file_size
                     info.external_attr = (stat.S_IFREG | 0o644) << 16

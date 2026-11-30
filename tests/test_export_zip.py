@@ -1,6 +1,8 @@
 import json
+import os
 import struct
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -40,11 +42,15 @@ class ExportZipTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             entry_id, payload = self.make_library(root)
+            expected_ts = time.mktime((2024, 6, 15, 9, 30, 12, -1, -1, -1))
+            os.utime(payload, (expected_ts, expected_ts))
             archive, title_id, count = export_entry(root, entry_id, root / "export.zip")
             self.assertEqual((title_id, count), ("PPSA01547", 1))
             title = extract_for_upload(archive, root / "extracted")
             self.assertEqual(title, "PPSA01547")
-            self.assertEqual((root / "extracted" / payload.name).read_bytes(), payload.read_bytes())
+            extracted_payload = root / "extracted" / payload.name
+            self.assertEqual(extracted_payload.read_bytes(), payload.read_bytes())
+            self.assertEqual(int(extracted_payload.stat().st_mtime), int(expected_ts))
 
     def test_plain_zip_is_accepted(self):
         with tempfile.TemporaryDirectory() as folder:
