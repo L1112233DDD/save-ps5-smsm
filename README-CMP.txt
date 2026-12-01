@@ -1,7 +1,31 @@
-GarlicTransfer - Network and Update Controls
-Source: GitHub main 91c9e605155b49b6dca831b36858c401fa20bd4c (v0.4.17)
-The upstream app version values are preserved.
-Our changes are rebased onto this upstream revision.
+GarlicTransfer - Local Save Actions
+Source: SkillerCMP/GarlicTransfer main 58f309d57dcdd3eab1b9375596a6115a40d37063 (v0.4.19)
+Official runtime: earthonion/GarlicTransfer e89802b58dc8ccdf47f802cf3dd2efacdf312b9f
+The fork's existing additions and version values are preserved.
+
+LOCAL SAVE ACTIONS
+Each encrypted save file has one Actions dropdown with the same options as
+right-click: Select save, Decrypt & edit, Upload to PS5, Decrypt and export,
+Export, Replace and Resign. Both menus use the same action provider.
+The menu supports keyboard navigation, Escape and current busy-state guards.
+Closed or replaced menus ignore late clicks and keyboard events. Both layouts
+use the same transfer and save-operation locks for their local actions.
+Classic menus use the app's background, border and focus colors when a skin
+does not define its own menu colors.
+
+Browse, Select and Edit are separate steps in Classic and CMP skins.
+Selecting a file opens Select with its details and save controls. Decrypt &
+edit opens Edit; Back returns to Select, then Browse. External decrypted
+workspaces can enter Edit directly and return to Browse without a selection.
+Unavailable steps stay disabled. Only the active step and skin's file tree
+are visible, so the duplicate Classic frame no longer appears below CMP.
+Fixed navigation controls are cached, and tree busy states update only when
+the shared lock changes, avoiding repeated searches and tree updates.
+Function notes remain short, such as Function = Library Step.
+
+UPSTREAM QUEUE UPDATES
+The v0.4.18 worker-log deduplication and v0.4.19 queue-position messages remain
+available for transfer-key requests and online save jobs.
 
 UPSTREAM REGISTRY UPDATE
 The v0.4.17 Japanese PS5 registry-transfer support is retained. Downloaded
@@ -21,7 +45,7 @@ INSTALL
 Extract the full Windows package into a new folder and run GarlicTransfer.exe.
 For the Resources package, close GarlicTransfer and merge the resources folder
 into its installation, replacing app.asar and the seven included Python files.
-The Resources update includes the v0.4.17 dt_backend.py, dt_download.py,
+The Resources update includes the v0.4.19 dt_backend.py, dt_download.py,
 dt_layout.py and dt_source.py for registry transfers and automatic channel
 selection, plus the matching dt_export_zip.py, dt_ppr_client.py and
 dt_save_editor.py compatibility helpers. Keep all eight files together.
@@ -416,16 +440,16 @@ INCLUDED TREE CLEANUP
 - All previous changes and external skin formats are included.
 
 VALIDATION
-The full Node 22 suite passed 928 tests with 1 skipped and no failures.
+The full Node 22 suite passed 943 tests with 1 skipped and no failures.
 The Python 3.12 suite passed all 199 tests using requirements.txt dependencies. Windows network scripts are also parsed and exercised through
 PowerShell with mocked adapter, profile and registry operations. Electron UI
 checks use mocked Windows actions. Actual Windows UAC/network changes and
 live PS5 operation still need testing. The worker payload and bundled Python
-runtime are unchanged. Six Python helpers match upstream v0.4.17;
+runtime are unchanged. Six Python helpers match upstream v0.4.19;
 dt_backend.py also contains our automatic channel selection.
 
 CONTENTS
-The Windows ZIP includes the v0.4.17 runtime with the updated app.asar.
+The Windows ZIP includes the v0.4.19 runtime with the updated app.asar.
 The Resources ZIP contains resources/app.asar and seven Python helpers.
 The source ZIP contains the complete project, tests and optional theme examples.
 EBT remains an external MOD and is not installed into the Windows package.
@@ -556,12 +580,13 @@ and Linux prefers the matching AppImage. Sidecar files are ignored. If the
 release has no clear matching package, the app opens its official release
 page for manual selection. Downloads are not executed or installed by the app.
 
-UPSTREAM v0.4.17 BASE
-The source is based on main 91c9e605155b49b6dca831b36858c401fa20bd4c.
+SKILLERCMP v0.4.19 BASE
+The source is based on SkillerCMP main 58f309d57dcdd3eab1b9375596a6115a40d37063.
 Upstream proxy settings and proxied update checks are preserved, alongside
 its PPR wait, PS4 sealed-key, save, export and Japanese registry-transfer
-fixes. Our network actions, update popup and cleanup changes are applied
-on top of this revision.
+fixes and the newer queue updates. Existing network actions, update popup
+and cleanup changes are retained; the local-save UI changes are applied
+on top of this fork revision.
 
 CONSOLE DISCOVERY CACHE
 Console discovery still returns found consoles when Windows blocks saving

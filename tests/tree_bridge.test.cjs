@@ -3,6 +3,19 @@ const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
 const { upload, library } = require('../electron/tree_bridge.js');
 
+// Function = Local Action Fixture
+function localAdapter(options) {
+  const actions = [['Select save', null], ['Decrypt & edit', 'mySaveDecryptBtn'], ['Upload to PS5', 'uploadSaveBtn'],
+    ['Decrypt and export', 'decryptExportBtn'], ['Export', 'mySaveExportBtn'], ['Replace', 'mySaveImportBtn'], ['Resign', 'mySaveResignBtn']];
+  return library({ ...options, getActions: save => actions.map(([label, id]) => ({ id, label, run: () => {
+    const complete = accepted => {
+      if (accepted !== false && accepted !== null && !options.isBusy()) return id ? options.onAction(id) : undefined;
+    };
+    const opened = options.onOpen(save);
+    return opened && typeof opened.then === 'function' ? Promise.resolve(opened).then(complete) : complete(opened);
+  } })) });
+}
+
 test('upload choices synchronize without rebuilding either tree', () => {
   const dom = new JSDOM('<select multiple><option value="11">First</option><option value="12">Second</option></select><input><p></p>');
   try {
@@ -63,7 +76,7 @@ test('local indexing keeps identical IDs, game titles and filenames separated', 
   ];
   let options;
   const opened = [], actions = [];
-  const adapter = library({ layout: { setLibrary: (value) => { options = value; } }, onOpen: (save) => opened.push(save), onAction: (action) => actions.push(action), isBusy: () => false });
+  const adapter = localAdapter({ layout: { setLibrary: (value) => { options = value; } }, onOpen: (save) => opened.push(save), onAction: (action) => actions.push(action), isBusy: () => false });
   adapter.render({ saves, users: [], filter: '', busy: false, selected: saves[1] });
   assert.equal(options.entries.length, 3);
   const normalized = { ...base, id: '0011', owner: 'A', title: 'ppsa11111' };
@@ -84,7 +97,7 @@ test('local callbacks use refreshed records and block actions while busy', () =>
   const updated = { entry: { ...entry }, file: { ...old.file, size: 2 } };
   let options, busy = false;
   const opened = [], actions = [];
-  const adapter = library({ layout: { setLibrary: (value) => { options = value; } }, onOpen: (save) => opened.push(save), onAction: (action) => actions.push(action), isBusy: () => busy });
+  const adapter = localAdapter({ layout: { setLibrary: (value) => { options = value; } }, onOpen: (save) => opened.push(save), onAction: (action) => actions.push(action), isBusy: () => busy });
   adapter.render({ saves: [old], users: [], filter: '', busy, selected: null });
   const originalOptions = options;
   const oldAction = options.fileActions(entry, old.file).find((action) => action.label === 'Replace');
@@ -110,7 +123,7 @@ for (const accepted of [true, false, null]) {
     const save = { entry: { id: 11, owner: 'a', title: 'PPSA11111' }, file: { file: 'DATA', path: '/DATA' } };
     let options, complete;
     const actions = [];
-    const adapter = library({ layout: { setLibrary: value => { options = value; } },
+    const adapter = localAdapter({ layout: { setLibrary: value => { options = value; } },
       onOpen: () => new Promise(resolve => { complete = resolve; }),
       onAction: action => actions.push(action), isBusy: () => false });
     adapter.render({ saves: [save], users: [], filter: '', busy: false, selected: null });
@@ -126,7 +139,7 @@ test('local asynchronous selection failures are handled for open and context act
   const save = { entry: { id: 11, owner: 'a', title: 'PPSA11111' }, file: { file: 'DATA', path: '/DATA' } };
   let options;
   const actions = [];
-  const adapter = library({ layout: { setLibrary: value => { options = value; } },
+  const adapter = localAdapter({ layout: { setLibrary: value => { options = value; } },
     onOpen: async () => { throw new Error('selection failed'); },
     onAction: action => actions.push(action), isBusy: () => false });
   adapter.render({ saves: [save], users: [], filter: '', busy: false, selected: null });
@@ -139,7 +152,7 @@ test('local asynchronous selection rechecks busy state before dispatching the ac
   const save = { entry: { id: 11, owner: 'a', title: 'PPSA11111' }, file: { file: 'DATA', path: '/DATA' } };
   let options, complete, busy = false;
   const actions = [];
-  const adapter = library({ layout: { setLibrary: value => { options = value; } },
+  const adapter = localAdapter({ layout: { setLibrary: value => { options = value; } },
     onOpen: () => new Promise(resolve => { complete = resolve; }),
     onAction: action => actions.push(action), isBusy: () => busy });
   adapter.render({ saves: [save], users: [], filter: '', busy: false, selected: null });

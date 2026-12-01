@@ -303,7 +303,8 @@ for (const view of ['classic', 'cmp']) {
       await until(() => pc.calls.jobs.some((job) => job.operation === 'decrypt')
         && document.querySelector('.wizard-panel[data-wizard="2"]').classList.contains('active'), 'First PC save did not decrypt');
       await idle(context);
-      document.querySelector('.wizard-panel[data-wizard="2"] [data-go="0"]').click();
+      document.querySelector('.wizard-panel[data-wizard="2"] [data-go="1"]').click();
+      document.querySelector('.wizard-panel[data-wizard="1"] [data-go="0"]').click();
       let prompts = 0;
       window.confirm = () => { prompts++; return false; };
       const target = view === 'classic'
@@ -403,7 +404,8 @@ test('switching PC saves requires closing the previous decrypted workspace befor
     await idle(context);
     const editor = document.getElementById('fileEditor');
     editor.value = 'unsaved first-save edits'; editor.dispatchEvent(new window.Event('input'));
-    document.querySelector('.wizard-panel[data-wizard="2"] [data-go="0"]').click();
+    document.querySelector('.wizard-panel[data-wizard="2"] [data-go="1"]').click();
+    document.querySelector('.wizard-panel[data-wizard="1"] [data-go="0"]').click();
     const second = [...document.querySelectorAll('#cmpLibraryTree .cmp-file-open')]
       .find((button) => button.textContent.includes('sdimg_OTHER'));
     assert.ok(second);
@@ -961,7 +963,8 @@ test('a delayed native selection confirmation gates the requested context action
   try {
     await openLibrary(context); await selectFirstFile(context);
     document.getElementById('mySaveDecryptBtn').click(); await idle(context);
-    document.querySelector('.wizard-panel[data-wizard="2"] [data-go="0"]').click();
+    document.querySelector('.wizard-panel[data-wizard="2"] [data-go="1"]').click();
+    document.querySelector('.wizard-panel[data-wizard="1"] [data-go="0"]').click();
     let complete, prompts = 0;
     window.saveTransfer.confirm = async () => { prompts++; return new Promise(resolve => { complete = resolve; }); };
     const target = [...document.querySelectorAll('#cmpLibraryTree .cmp-file')].find(row => row.textContent.includes('sdimg_sce_sdmemory'));

@@ -469,8 +469,6 @@ tr:hover td { background: rgba(255,255,255,.02); }
 .other-category .table-wrap { margin-top: 8px; }
 
 /* ── Log dock ── */
-body[data-layout="classic"] #libraryPage .wizard-steps { display: none; }
-
 .classic-library-tree.cmp-tree {
   display: block;
   background: var(--bg-input);
@@ -499,7 +497,7 @@ body[data-layout="classic"] #libraryPage .wizard-steps { display: none; }
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-body[data-layout="cmp"] .classic-library-tree { display: none; }
+body[data-layout="cmp"] .classic-library-tree.cmp-tree { display: none; }
 
 .log-dock {
   background: var(--bg-sidebar);

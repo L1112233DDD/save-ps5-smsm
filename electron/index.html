@@ -239,9 +239,9 @@
         <div class="wizard-steps">
           <button class="wizard-step active" data-step="0" type="button"><span class="step-num">1</span> Browse</button>
           <span class="step-arrow"></span>
-          <button class="wizard-step" data-step="1" type="button"><span class="step-num">2</span> Select</button>
+          <button class="wizard-step" data-step="1" type="button" disabled><span class="step-num">2</span> Select</button>
           <span class="step-arrow"></span>
-          <button class="wizard-step" data-step="2" type="button"><span class="step-num">3</span> Edit</button>
+          <button class="wizard-step" data-step="2" type="button" disabled><span class="step-num">3</span> Edit</button>
         </div>
 
         <div class="wizard-viewport">
@@ -300,6 +300,10 @@
                 </table>
               </div>
             </section>
+          </div>
+
+          <!-- Step 1: Selected save -->
+          <div class="wizard-panel" data-wizard="1" hidden>
             <section id="selectedSavePanel" class="card" hidden>
               <div class="page-header">
                 <h2 id="selectedSaveName">Save</h2>
@@ -327,10 +331,11 @@
                 <button id="confirmResignBtn" class="secondary" type="button">Resign &amp; export</button>
               </div>
             </section>
+            <button class="wizard-back" data-go="0" type="button">← Back to saves</button>
           </div>
 
           <!-- Step 2: Editor workspace -->
-          <div class="wizard-panel" data-wizard="2">
+          <div class="wizard-panel" data-wizard="2" hidden>
             <section id="workspacePanel" class="card workspace-card">
               <div class="workspace-header">
                 <div class="workspace-heading"><h2>Edit your save</h2></div>
@@ -378,7 +383,7 @@
 
               </div>
             </section>
-            <button class="wizard-back" data-go="0" type="button">← Back to save</button>
+            <button class="wizard-back" data-go="1" type="button">← Back to save</button>
           </div>
         </div>
 
