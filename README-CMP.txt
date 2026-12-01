@@ -1,7 +1,13 @@
 GarlicTransfer - Network and Update Controls
-Source: GitHub main 76c157c5eb0b075dc25aa711231684a62f1e91dc (v0.4.16)
+Source: GitHub main 91c9e605155b49b6dca831b36858c401fa20bd4c (v0.4.17)
 The upstream app version values are preserved.
 Our changes are rebased onto this upstream revision.
+
+UPSTREAM REGISTRY UPDATE
+The v0.4.17 Japanese PS5 registry-transfer support is retained. Downloaded
+account registry values stay under Transfer-Metadata/user-registry.json and
+are supplied to uploads through the original upstream path. The two new
+SQLite test fixtures close their database handles before temporary cleanup.
 
 UPSTREAM SAVE LIST UPDATES
 Local files has Search saves for game names, title IDs, filenames, users and
@@ -14,11 +20,12 @@ folder and local-worker additions are retained.
 INSTALL
 Extract the full Windows package into a new folder and run GarlicTransfer.exe.
 For the Resources package, close GarlicTransfer and merge the resources folder
-into its installation, replacing app.asar and the four included Python files.
-The Resources update includes the matching v0.4.16 dt_export_zip.py,
-dt_ppr_client.py and dt_save_editor.py from upstream, plus dt_backend.py for
-automatic channel selection. Keep all five files together. The worker payload
-and bundled Python runtime are unchanged.
+into its installation, replacing app.asar and the seven included Python files.
+The Resources update includes the v0.4.17 dt_backend.py, dt_download.py,
+dt_layout.py and dt_source.py for registry transfers and automatic channel
+selection, plus the matching dt_export_zip.py, dt_ppr_client.py and
+dt_save_editor.py compatibility helpers. Keep all eight files together.
+The worker payload and bundled Python runtime are unchanged.
 External skins remain in their own folders.
 
 LOCAL WORKER NAME
@@ -410,16 +417,16 @@ INCLUDED TREE CLEANUP
 
 VALIDATION
 The full Node 22 suite passed 928 tests with 1 skipped and no failures.
-The Python 3.12 suite passed all 190 tests using requirements.txt dependencies. Windows network scripts are also parsed and exercised through
+The Python 3.12 suite passed all 199 tests using requirements.txt dependencies. Windows network scripts are also parsed and exercised through
 PowerShell with mocked adapter, profile and registry operations. Electron UI
 checks use mocked Windows actions. Actual Windows UAC/network changes and
 live PS5 operation still need testing. The worker payload and bundled Python
-runtime are unchanged. Three Python helpers match upstream v0.4.16;
+runtime are unchanged. Six Python helpers match upstream v0.4.17;
 dt_backend.py also contains our automatic channel selection.
 
 CONTENTS
-The Windows ZIP includes the v0.4.16 runtime with the updated app.asar.
-The Resources ZIP contains resources/app.asar and four Python helpers.
+The Windows ZIP includes the v0.4.17 runtime with the updated app.asar.
+The Resources ZIP contains resources/app.asar and seven Python helpers.
 The source ZIP contains the complete project, tests and optional theme examples.
 EBT remains an external MOD and is not installed into the Windows package.
 Existing Skins folders can be retained separately.
@@ -549,18 +556,12 @@ and Linux prefers the matching AppImage. Sidecar files are ignored. If the
 release has no clear matching package, the app opens its official release
 page for manual selection. Downloads are not executed or installed by the app.
 
-UPDATE TEST RESOURCES
-GarlicTransfer-0.4.13-Update-Test-Resources.zip contains the same tested app
-code but reports version 0.4.13 through Electron, so GitHub's newer stable
-release triggers the update flow. Merge its resources folder into the closed
-app, replacing all five files. Launch the app to test the popup and download.
-After testing, restore the files from the normal v0.4.16 Resources ZIP. The test does not modify the official GitHub release or install updates.
-
-UPSTREAM v0.4.16 BASE
-The source is based on main 76c157c5eb0b075dc25aa711231684a62f1e91dc.
+UPSTREAM v0.4.17 BASE
+The source is based on main 91c9e605155b49b6dca831b36858c401fa20bd4c.
 Upstream proxy settings and proxied update checks are preserved, alongside
-its PPR wait, PS4 sealed-key, save and export fixes. The network actions and
-Download Later/notes changes are applied on top of this revision.
+its PPR wait, PS4 sealed-key, save, export and Japanese registry-transfer
+fixes. Our network actions, update popup and cleanup changes are applied
+on top of this revision.
 
 CONSOLE DISCOVERY CACHE
 Console discovery still returns found consoles when Windows blocks saving
