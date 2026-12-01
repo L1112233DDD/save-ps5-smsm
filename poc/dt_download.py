@@ -18,6 +18,8 @@ from poc.dt_psk_client import command_header, derive_keys, recv_exact, recv_reco
 SRCH = b"SRCH * HTTP/1.1\ndevice-discovery-protocol-version:00030000\n"
 LAUNCH4 = b"LAUNCH4 * HTTP/1.1\ndevice-discovery-protocol-version:00030000\n"
 A0_TIMEOUT_SECONDS = int(os.environ.get("DT_A0_TIMEOUT_SECONDS", "600"))
+ACCOUNT_REGISTRY = ((0x8C0, 1, 3),)
+USER_REGISTRY_RECORD = 0x35525547
 
 
 def launch_console(host, skip_launch=False):
@@ -136,6 +138,24 @@ def download_metadata(channel, output):
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(metadata)
     print(f"[metadata] {len(metadata)} bytes -> {destination}")
+
+
+def read_user_registry(channel, user_id, key, value_type, size):
+    """Read one account registry value, or None when the console declines."""
+    sub = channel.request(0xB5, struct.pack("<IIIIQ", user_id, key, value_type, 0, size))
+    result, body = channel.response(0xB5, sub)
+    if result != 0:
+        return None
+    if body:
+        raise ValueError(f"unexpected {len(body)}-byte 0xB5 response body")
+    record = recv_record(channel.sock, channel.recv_key, channel.recv_nonce, channel.recv_sequence)
+    channel.recv_sequence += 1
+    if len(record) != 24 or record[:16] != struct.pack("<IIII", USER_REGISTRY_RECORD, user_id, key, value_type):
+        raise ValueError(f"unexpected GUR5 record: {len(record)} bytes")
+    value_size = struct.unpack_from("<Q", record, 16)[0]
+    if value_size > 0x1000:
+        raise ValueError(f"registry value too large: {value_size} bytes")
+    return channel.recv_body(value_size)
 
 
 def download_entry(channel, entry_id, output, package_only=False):

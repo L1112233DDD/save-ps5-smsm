@@ -38,6 +38,11 @@ def root_manifest(root, *, for_write=False):
     return _read_or_write_path(metadata_directory(root) / "manifest.json", root / "manifest.json", for_write)
 
 
+def user_registry_file(root):
+    """Build account registry path."""
+    return metadata_directory(root) / "user-registry.json"
+
+
 def entry_manifest(root, entry_id, *, for_write=False):
     """Find or build entry manifest."""
     root = profile_root(root)
