@@ -21,14 +21,22 @@ async function fixture(t) {
   const actualRequire = createRequire(mainPath);
   const app = new EventEmitter(), ipcMain = new EventEmitter();
   const calls = [], stopped = gate(), shutdown = gate();
-  let ready, beforeClose;
+  let ready, beforeClose, window;
   app.getPath = () => root;
   app.getPreferredSystemLanguages = () => ['en'];
   app.whenReady = () => ({ then(callback) { ready = Promise.resolve().then(callback); } });
   ipcMain.handle = () => {};
-  class Window {
-    constructor() { this.webContents = { send() {} }; }
+  class Window extends EventEmitter {
+    constructor(options) {
+      super(); window = this; this.options = options; this.shown = 0;
+      this.webContents = new EventEmitter();
+      this.webContents.send = () => {};
+      this.webContents.isDestroyed = () => false;
+      this.webContents.mainFrame = { url: require('node:url').pathToFileURL(path.join(path.dirname(mainPath), 'index.html')).href + '?language=en' };
+    }
     isDestroyed() { return false; }
+    isVisible() { return this.shown > 0; }
+    show() { this.shown++; }
     async loadFile() {}
   }
   class LocalHelper {
@@ -57,9 +65,20 @@ async function fixture(t) {
   });
   vm.runInContext(fs.readFileSync(mainPath, 'utf8'), context, { filename: mainPath });
   await ready;
+  t.after(() => window.emit('closed'));
   assert.equal(typeof beforeClose, 'function');
-  return { context, calls, stopped, shutdown, beforeClose };
+  return { context, calls, stopped, shutdown, beforeClose, window, ipcMain };
 }
+
+test('the main window stays hidden until its saved skin and first paint are ready', async t => {
+  const f = await fixture(t);
+  assert.equal(f.window.options.show, false);
+  assert.equal(f.window.options.webPreferences.backgroundThrottling, false);
+  f.window.emit('ready-to-show');
+  assert.equal(f.window.shown, 0);
+  f.ipcMain.emit('app:appearance-ready', { sender: f.window.webContents, senderFrame: f.window.webContents.mainFrame });
+  assert.equal(f.window.shown, 1);
+});
 
 test('approved app close stops transfers, drains save cleanup and requests helper shutdown once', async t => {
   const f = await fixture(t);

@@ -84,25 +84,39 @@ test('all pre-revision keys migrate while newly saved custom keys persist', t =>
   assert.equal(restored.authorizedUser, 'new-user');
 });
 
-test('IPv6 defaults migrate older configurations once and preserve later opt-out', t => {
+test('legacy IPv6 preferences migrate to automatic selection without changing other settings', t => {
   const f = fixture(t);
-  let settings = f.api.loadSettings();
-  assert.equal(settings.preferIpv6, true);
-  assert.equal(settings.ipv6DefaultRevision, 1);
-  fs.writeFileSync(f.file, 'preferIpv6=false\n');
-  settings = f.api.loadSettings();
-  assert.equal(settings.preferIpv6, true);
-  f.api.saveSettings({ ...settings, preferIpv6: false });
-  const restored = f.load().loadSettings();
-  assert.equal(restored.preferIpv6, false);
-  assert.equal(restored.ipv6DefaultRevision, 1);
+  assert.equal(f.api.loadSettings().preferIpv6, 'auto');
+  for (const preference of ['false', 'true', 'auto']) {
+    const original = `preferIpv6=${preference}\nipv6DefaultRevision=1\noracleHost=192.0.2.42\n`;
+    fs.writeFileSync(f.file, original);
+    const settings = f.api.loadSettings();
+    assert.equal(settings.preferIpv6, 'auto');
+    assert.equal(settings.oracleHost, '192.0.2.42');
+    assert.equal(fs.readFileSync(f.file, 'utf8'), original);
+    f.api.saveSettings({ ...settings, preferIpv6: false });
+    const stored = fs.readFileSync(f.file, 'utf8');
+    assert.match(stored, /^preferIpv6=auto$/m);
+    assert.doesNotMatch(stored, /ipv6DefaultRevision/);
+    assert.equal(f.load().loadSettings().preferIpv6, 'auto');
+  }
+});
+
+test('automatic settings saves retain a legacy interface without persisting a detected adapter index', t => {
+  const f = fixture(t);
+  f.api.saveSettings({ ...f.api.loadSettings(), interface: 'Ethernet' });
+  const automatic = { ...f.api.loadSettings() };
+  delete automatic.interface;
+  f.api.saveSettings(automatic);
+  assert.equal(f.load().loadSettings().interface, 'Ethernet');
+  assert.match(fs.readFileSync(f.file, 'utf8'), /^interface=Ethernet$/m);
 });
 
 test('the JB limit is normalized and persists without changing other settings', t => {
   const f = fixture(t);
   const settings = { ...f.api.loadSettings(), oracleHost: '192.0.2.99', serverUrl: 'https://example.invalid',
     workerKey: 'test-key', interface: 'Ethernet', output: 'D:/Saves', metadata: 'metadata.db', assets: 'D:/Assets',
-    useRemoteOracle: false, preferIpv6: true, uiLayout: 'evil', jbFirmwareLimit: ' 013.60 ' };
+    useRemoteOracle: false, preferIpv6: 'auto', uiLayout: 'evil', jbFirmwareLimit: ' 013.60 ' };
   f.api.saveSettings(settings);
   assert.match(fs.readFileSync(f.file, 'utf8'), /^jbFirmwareLimit=13\.60$/m);
   const restored = f.load().loadSettings();

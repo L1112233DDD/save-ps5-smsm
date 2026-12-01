@@ -50,9 +50,8 @@
   }
 
   // Function Local Tree Controls
-  function library({ layout, onOpen, onAction, isBusy }) {
+  function library({ layout, onOpen, getActions = () => [], isBusy }) {
     let previousSaves, entries = [], filesByEntry = new Map(), savesByFile = new Map();
-    const actions = [['Select save', null], ['Decrypt & edit', 'mySaveDecryptBtn'], ['Upload to PS5', 'uploadSaveBtn'], ['Export', 'mySaveExportBtn'], ['Replace', 'mySaveImportBtn'], ['Resign', 'mySaveResignBtn']];
 
     // Function Local Tree Index
     function index(saves) {
@@ -69,33 +68,40 @@
     }
 
     // Function Save Opening
-    function openSave(save, action) {
-      const complete = accepted => {
-        if (accepted === false || accepted === null || isBusy()) return;
-        return action ? onAction(action) : undefined;
-      };
+    function openSave(save) {
       const opened = onOpen(save);
-      if (opened && typeof opened.then === 'function') return Promise.resolve(opened).then(complete).catch(() => {});
-      const result = complete(opened);
-      if (result && typeof result.then === 'function') return Promise.resolve(result).catch(() => {});
-      return result;
+      if (opened && typeof opened.then === 'function') return Promise.resolve(opened).catch(() => {});
+      return opened;
+    }
+
+    // Function = Local Actions
+    function fileActions(entry, file) {
+      if (!entry || !file) return [];
+      const key = fileKey(entry, file), save = savesByFile.get(key);
+      if (!save) return [];
+      const busy = isBusy();
+      return getActions(save).map(action => ({ ...action, label: uiText(action.label), disabled: busy || action.disabled, run: () => {
+        const latest = savesByFile.get(key);
+        if (!latest || isBusy()) return;
+        const selected = getActions(latest).find(item => action.id !== undefined ? item.id === action.id : item.label === action.label);
+        if (!selected || selected.disabled) return;
+        const result = selected.run();
+        if (result && typeof result.then === 'function') return Promise.resolve(result).catch(() => {});
+        return result;
+      } }));
     }
 
     // Function Local Tree
     function render({ saves, users, filter, busy, selected, emptyText }) {
       index(saves);
       const selectedKey = selected ? fileKey(selected.entry, selected.file) : null;
-      layout.setLibrary({ entries, users, filter, busy, emptyText,
+      layout.setLibrary({ entries, users, filter, busy, emptyText, fileActionMenu: true,
         files: (entry) => filesByEntry.get(tree.saveKey(entry)) || [],
         selectedFile: (entry, file) => selectedKey === fileKey(entry, file),
         onOpen: (entry, file) => {
           const save = savesByFile.get(fileKey(entry, file)); if (save && !isBusy()) return openSave(save);
         },
-        fileActions: (entry, file) => actions.map(([label, action]) => ({ id: action, label: uiText(label), disabled: isBusy(), run: () => {
-          const save = savesByFile.get(fileKey(entry, file));
-          if (!save || isBusy()) return;
-          return openSave(save, action);
-        } })),
+        fileActions,
       });
     }
     return { render };

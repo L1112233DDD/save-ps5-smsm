@@ -33,7 +33,14 @@
     const shortcutHidden = cryptoShortcut?.hidden;
     let host = null, stylesheet = null, revision = 0, busy = false, active = false;
     let appliedKey = '', stylesheetReady = false;
+    let stylesheetWait = Promise.resolve(), settleStylesheet = null;
     let themeNodes = new Set();
+
+    // Function = Style Ready
+    function finishStylesheet() {
+      settleStylesheet?.();
+      settleStylesheet = null;
+    }
 
     // Function = Layout Components
     function capture() {
@@ -117,6 +124,13 @@
         button.disabled = initialDisabled.get(button) || (busy && !navigation);
       }
     }
+    // Function = Busy State
+    function setBusy(value) {
+      const next = Boolean(value);
+      if (next === busy) return;
+      busy = next;
+      controlsBusy();
+    }
     function perform(button, context = {}) {
       const action = button.getAttribute('data-ui-action');
       if (button.disabled || !action) return;
@@ -149,12 +163,11 @@
       }
       perform(button, { path: files[0].path });
     });
-    document.addEventListener('garlic-ui-busy', event => {
-      busy = Boolean(event.detail?.busy); controlsBusy();
-    });
+    document.addEventListener('garlic-ui-busy', event => setBusy(event.detail?.busy));
 
     // Function = Restore Layout
     function restore(keepOptional = false) {
+      finishStylesheet();
       appliedKey = ''; stylesheetReady = false;
       if (stylesheet) {
         stylesheet.onload = null; stylesheet.onerror = null; stylesheet.remove(); stylesheet = null;
@@ -242,8 +255,12 @@
       if (source) {
         const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = source;
         link.id = 'skinThemeStylesheet'; stylesheet = link;
+        stylesheetWait = new Promise(resolve => { settleStylesheet = resolve; });
         link.onload = () => {
-          if (current === revision && stylesheet === link) stylesheetReady = true;
+          if (current === revision && stylesheet === link) {
+            stylesheetReady = true;
+            finishStylesheet();
+          }
         };
         link.onerror = () => {
           if (current !== revision || stylesheet !== link) return;
@@ -253,7 +270,24 @@
       }
       return true;
     }
-    return { apply, reset, isCurrent, setBusy(value) { busy = Boolean(value); controlsBusy(); } };
+
+    // Function = Wait For Style
+    async function whenReady(timeoutMs = 3000) {
+      const deadline = Date.now() + Math.max(0, timeoutMs);
+      while (stylesheet && !stylesheetReady) {
+        const link = stylesheet;
+        let timer;
+        await Promise.race([stylesheetWait, new Promise(resolve => {
+          timer = view.setTimeout(resolve, Math.max(0, deadline - Date.now()));
+        })]);
+        view.clearTimeout(timer);
+        if (stylesheet === link && !stylesheetReady && Date.now() >= deadline) {
+          reset();
+          onWarning('The theme stylesheet took too long to load. The default layout is displayed.');
+        }
+      }
+    }
+    return { apply, reset, isCurrent, whenReady, setBusy };
   }
   return { create };
 });

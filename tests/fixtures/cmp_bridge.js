@@ -38,6 +38,7 @@
     chooseExternalFolder: async () => '/external/PPSA99999', chooseExternalSave: async () => '/external/PPSA99999/sdimg_DATA',
     chooseOutput: async () => null, chooseAssets: async () => null, chooseMetadata: async () => null,
     power: async () => {}, pair: async () => {}, runFirewallHelper: async () => {},
+    openAdapterProperties: async () => ({ opened: 'connections', interfaceAlias: '' }),
   };
   window.saveEditor = new Proxy({ onEvent: () => {} }, { get: (target, key) => target[key] || (async () => null) });
 })(window);

@@ -5,7 +5,7 @@ import sqlite3
 import struct
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
@@ -44,9 +44,10 @@ class RegistryDownloadTests(unittest.TestCase):
             root = Path(directory)
             metadata = root / "Transfer-Metadata" / "metadata.db"
             metadata.parent.mkdir()
-            with sqlite3.connect(metadata) as db:
+            with closing(sqlite3.connect(metadata)) as db:
                 db.execute("CREATE TABLE user_info_tbl (user_id INTEGER)")
                 db.execute("INSERT INTO user_info_tbl VALUES (?)", (user_id,))
+                db.commit()
             channel = SimpleNamespace(sock=Mock())
             with patch.object(dt_backend, "read_user_registry", return_value=b"JP\0") as read:
                 dt_backend.save_user_registry(channel, root)
@@ -75,9 +76,10 @@ class RegistrySourceTests(unittest.TestCase):
         user_id = 0x13BA623E
         with tempfile.TemporaryDirectory() as directory:
             metadata = Path(directory) / "metadata.db"
-            with sqlite3.connect(metadata) as db:
+            with closing(sqlite3.connect(metadata)) as db:
                 db.execute("CREATE TABLE user_info_tbl (user_id INTEGER, login_id TEXT)")
                 db.execute("INSERT INTO user_info_tbl VALUES (?, ?)", (user_id, "player"))
+                db.commit()
             with patch.object(dt_source, "METADATA_PATH", str(metadata)):
                 body = struct.pack("<IIIIQ", user_id, 0x101, 1, 0, 16)
                 self.assertEqual(dt_source.user_registry_value(body, 30), b"player\0".ljust(16, b"\0"))

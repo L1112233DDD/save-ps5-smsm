@@ -109,13 +109,21 @@ function protectedFile(relative) {
 }
 
 // Function = Read Workspace SFO
-async function firstWorkspaceSfo(root, candidates = null, cache = new Map()) {
-  if (candidates === null) candidates = (await scanWorkspace(root, undefined, fsPromises)).sfoCandidates;
+async function firstWorkspaceSfo(root, candidates = null, cache = new Map(), signal) {
+  signal?.throwIfAborted();
+  if (candidates === null) candidates = (await scanWorkspace(root, undefined, fsPromises, signal)).sfoCandidates;
   const primary = path.join(path.resolve(root), 'sce_sys', 'param.sfo');
   const ordered = candidates.includes(primary) ? [primary, ...candidates.filter(candidate => candidate !== primary)] : candidates;
   for (const candidate of ordered) {
-    try { return await readSfoFile(candidate, cache); }
+    signal?.throwIfAborted();
+    try {
+      const result = await readSfoFile(candidate, cache);
+      signal?.throwIfAborted();
+      return result;
+    }
     catch (error) {
+      signal?.throwIfAborted();
+      if (error.name === 'AbortError') throw error;
       if (error.code && !['ENOENT', 'ELOOP'].includes(error.code)) throw error;
     }
   }
@@ -128,37 +136,57 @@ async function accountIdFromSfo(root, candidates, cache) {
 }
 
 // Function = Check Metadata
-async function workspaceMetadata(scan, allowBatch = true) {
+async function workspaceMetadata(scan, allowBatch = true, signal) {
+  signal?.throwIfAborted();
   let titleId = '', batchError = '', saves = [];
   const files = scan.files.filter(file => isReadOnlyFile(file.filename))
     .sort((left, right) => left.filename.localeCompare(right.filename));
   for (const { filename } of files) {
+    signal?.throwIfAborted();
     try {
       const metadata = await readChivesFile(scan, filename);
+      signal?.throwIfAborted();
       if (!titleId && typeof metadata.title_id === 'string') titleId = metadata.title_id;
     } catch (error) {
+      signal?.throwIfAborted();
+      if (error.name === 'AbortError') throw error;
       const relative = path.relative(scan.root, filename).split(path.sep).join('/');
       batchError ||= `Invalid metadata in ${relative}: ${error.message}`;
     }
   }
   if (!batchError && allowBatch && scan.sfoCandidates.length > 1) {
-    try { saves = await planWorkspaceSaves(scan.root, scan); }
-    catch (error) { batchError = error.message; }
+    try { saves = await planWorkspaceSaves(scan.root, scan, false, signal); }
+    catch (error) {
+      signal?.throwIfAborted();
+      if (error.name === 'AbortError') throw error;
+      batchError = error.message;
+    }
   }
   return { saves, titleId: titleId || saves[0]?.titleId || '', batchError };
 }
 
-// Function = Scan Workspace
-async function workspaceInfo(root, ignoredPaths = new Set(), titleName) {
-  const base = path.resolve(root);
-  const scan = await scanWorkspace(base, ignoredPaths, fsPromises);
+// Function = Scope Workspace Scan
+function inspectionScan(root, inspection) {
+  const base = path.resolve(root), scan = inspection.scan;
+  if (path.resolve(inspection.workspace) !== base || !scan) throw new Error('The workspace inspection belongs to another folder.');
+  resolveInside(scan.root, path.relative(scan.root, base));
+  if (scan.root === base) return scan;
+  const inside = filename => filename === base || filename.startsWith(base + path.sep);
+  return { ...scan, root: base, files: scan.files.filter(file => inside(file.filename)),
+    sfoCandidates: scan.sfoCandidates.filter(inside), candidates: scan.candidates.filter(item => inside(item.root)) };
+}
+
+// Function = Workspace Info
+async function workspaceInfoFromScan(scan, titleName, signal) {
+  signal?.throwIfAborted();
+  const base = scan.root;
   const files = scan.files.map(({ filename, size }) => {
     const relative = path.relative(base, filename);
     const readOnly = isReadOnlyFile(relative);
     return { path: relative.split(path.sep).join('/'), size, protected: readOnly || protectedFile(relative), readOnly };
   }).sort((left, right) => left.path.localeCompare(right.path));
-  const sfo = await firstWorkspaceSfo(base, scan.sfoCandidates, scan.sfoInfo);
-  const metadata = await workspaceMetadata(scan);
+  const sfo = await firstWorkspaceSfo(base, scan.sfoCandidates, scan.sfoInfo, signal);
+  const metadata = await workspaceMetadata(scan, true, signal);
   const titleId = metadata.titleId || sfo.titleId;
   const gameName = id => (typeof titleName === 'function' && titleName(id)) || 'Unknown title';
   return {
@@ -171,6 +199,11 @@ async function workspaceInfo(root, ignoredPaths = new Set(), titleName) {
     batchError: metadata.batchError,
     totalBytes: files.reduce((total, file) => total + file.size, 0),
   };
+}
+
+// Function = Scan Workspace
+async function workspaceInfo(root, ignoredPaths = new Set(), titleName, signal) {
+  return workspaceInfoFromScan(await scanWorkspace(root, ignoredPaths, fsPromises, signal), titleName, signal);
 }
 
 async function readWorkspaceFile(root, relative) {
@@ -538,7 +571,7 @@ async function runBatchSaveJob(options, saves, temporary, temps, emit) {
   return { operation: 'encrypt', jobIds, output: destination, saveCount: saves.length };
 }
 
-async function runSaveJob(options) {
+async function runSaveJob(options, trustedInspection) {
   const {
     sender, serverUrl, workerKey, operation, accountId = '', inputs = [], workspace: sourceWorkspace,
     output, python, resourceRoot, workDir, userDataRoot, platform = 'ps5',
@@ -620,9 +653,10 @@ async function runSaveJob(options) {
     const uploadRoot = temporary.directory;
     const resultPath = operation === 'decrypt' ? path.join(uploadRoot, 'decrypted.zip') : path.resolve(output);
     if (operation === 'encrypt') {
-      const scan = await scanWorkspace(workspace, undefined, fsPromises);
+      const scan = trustedInspection ? inspectionScan(workspace, trustedInspection)
+        : await scanWorkspace(workspace, undefined, fsPromises, signal);
       if (scan.error) throw scan.error;
-      const { saves, batchError } = await workspaceMetadata(scan, platform === 'ps5');
+      const { saves, batchError } = await workspaceMetadata(scan, platform === 'ps5', signal);
       if (batchError) throw new Error(batchError);
       checkCanceled(signal);
       if (saves.length > 1) {
@@ -717,7 +751,7 @@ async function runSaveJob(options) {
       const workspaceRoot = path.join(uploadRoot, 'workspace');
       await runZip(python, resourceRoot, workDir, 'extract', resultPath, workspaceRoot, { signal });
       emit('status', { message: 'Decrypted save is ready to edit.' });
-      const info = await workspaceInfo(workspaceRoot, undefined, options.titleName);
+      const info = await workspaceInfo(workspaceRoot, undefined, options.titleName, signal);
       checkCanceled(signal);
       await fsPromises.rm(path.join(uploadRoot, 'local-input.zip'), { force: true });
       keepWorkspace = true;
@@ -917,11 +951,12 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
     const temp = await temporaryStore.create('external-');
     const { sender } = event;
     try {
-      const { workspace } = await prepareDecryptedSave(source, {
+      const inspected = await prepareDecryptedSave(source, {
         scratch: temp.directory, signal,
         zip: (command, ...files) => runZip(python, resourceRoot, workDir, command, ...files, { signal }),
       });
-      const info = await workspaceInfo(workspace, undefined, titleName);
+      const { workspace } = inspected;
+      const info = await workspaceInfoFromScan(inspectionScan(workspace, inspected), titleName, signal);
       checkCanceled(signal);
       if (sender.isDestroyed?.()) throw cancellationError();
       const release = () => {
@@ -947,7 +982,8 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
       throw new Error('Choose the Local PC saves folder before encrypting.');
     }
     return useWorkspace(event, record.workspace, async () => {
-      const { workspace, saves } = await inspectExternalWorkspace(record.workspace, signal);
+      const inspected = await inspectExternalWorkspace(record.workspace, signal);
+      const { workspace, saves } = inspected;
       const useCurrent = options.useCurrentAccount === true;
       const first = saves[0], batch = saves.length > 1;
       const accountId = useCurrent ? first.accountId : options.accountId;
@@ -971,7 +1007,7 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
           output, accountId, useCurrentAccount: useCurrent, targetTitleId,
           replacementKeystone: options.replacementKeystone,
           batchSaveName: batch ? undefined : first.encryptedName,
-        }, signal));
+        }, signal), inspected);
         const images = path.join(temp.directory, 'images');
         await runZip(python, resourceRoot, workDir, 'extract', output, images, { signal });
         let single;

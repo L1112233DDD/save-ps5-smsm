@@ -5,6 +5,7 @@
   else root.CmpSkin = api;
 })(typeof window === 'object' ? window : globalThis, function buildSkin() {
   const { t: uiText } = typeof module === 'object' && module.exports ? require('./i18n.js') : globalThis.GarlicI18n;
+  let menuSequence = 0;
   // Function File Size
   function sizeText(value) {
     const bytes = Number(value) || 0;
@@ -74,29 +75,53 @@
     // Function Menu Closing
     function closeMenu(restoreFocus = false) {
       const trigger = menuTrigger, ownedFocus = menu?.contains(document.activeElement);
+      if (trigger?.getAttribute('aria-haspopup') === 'menu') {
+        trigger.setAttribute('aria-expanded', 'false'); trigger.removeAttribute('aria-controls');
+      }
       if (menu) menu.remove(); menu = null; menuTrigger = null;
       if (restoreFocus && ownedFocus) focusTrigger(trigger);
     }
-    document.addEventListener('pointerdown', (event) => { if (menu && !menu.contains(event.target)) closeMenu(); });
+    document.addEventListener('pointerdown', (event) => {
+      if (menu && !menu.contains(event.target) && !menuTrigger?.contains(event.target)) closeMenu();
+    });
     document.addEventListener('keydown', (event) => {
       if (menu && event.key === 'Escape') { event.preventDefault(); closeMenu(true); }
     });
 
-    // Function Menu Actions
+    // Function = Menu Actions
     function openMenu(event, getActions, trigger) {
+      if (current.busy) return;
       const actions = getActions();
       if (!actions.length) return;
       event.preventDefault(); closeMenu();
-      menu = node('div', 'cmp-context'); menu.setAttribute('role', 'menu'); menuTrigger = trigger;
-      actions.forEach((action, index) => {
+      menu = node('div', 'cmp-context'); menu.id = `cmp-tree-menu-${++menuSequence}`;
+      menu.setAttribute('role', 'menu'); menuTrigger = trigger;
+      const openedMenu = menu;
+      if (trigger?.getAttribute('aria-haspopup') === 'menu') {
+        trigger.setAttribute('aria-expanded', 'true'); trigger.setAttribute('aria-controls', menu.id);
+      }
+      actions.forEach((action) => {
         const button = node('button', '', action.label);
         button.type = 'button'; button.setAttribute('role', 'menuitem');
         button.disabled = Boolean(current.busy || action.disabled);
         button.addEventListener('click', () => {
-          const selected = getActions()[index]; closeMenu(true);
+          if (menu !== openedMenu || !openedMenu.isConnected) return;
+          const selected = getActions().find(item => action.id !== undefined ? item.id === action.id : item.label === action.label);
+          closeMenu(true);
           if (!current.busy && selected && !selected.disabled) selected.run();
         });
         menu.appendChild(button);
+      });
+      menu.addEventListener('keydown', event => {
+        if (menu !== openedMenu || !openedMenu.isConnected) return;
+        if (event.key === 'Tab') { closeMenu(true); return; }
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault(); event.stopPropagation();
+        const items = [...menu.querySelectorAll('button:not(:disabled)')];
+        const at = items.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+          : (at + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length;
+        items[next]?.focus();
       });
       document.body.appendChild(menu);
       const bounds = menu.getBoundingClientRect(), view = document.defaultView;
@@ -177,6 +202,31 @@
       buttons.push({ button, action: getAction, label: value?.label || uiText('Action') }); return button;
     }
 
+    // Function = Actions Menu
+    function menuButton(getActions, key) {
+      const button = node('button', 'cmp-tree-action cmp-tree-actions', `${uiText('Actions')} ▾`);
+      button.type = 'button'; button.dataset.treeFocus = `${key}:actions`;
+      button.setAttribute('aria-haspopup', 'menu'); button.setAttribute('aria-expanded', 'false');
+      const open = event => {
+        event.stopPropagation();
+        const box = button.getBoundingClientRect();
+        openMenu({ preventDefault: () => event.preventDefault(), clientX: box.left, clientY: box.bottom }, getActions, button);
+      };
+      button.addEventListener('click', event => {
+        if (menuTrigger === button) { event.stopPropagation(); closeMenu(true); }
+        else open(event);
+      });
+      button.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          open(event);
+          if (event.key === 'ArrowUp') [...(menu?.querySelectorAll('button:not(:disabled)') || [])].at(-1)?.focus();
+        }
+      });
+      buttons.push({ button, action: () => getActions().length ? {} : null });
+      return button;
+    }
+
+    // Function = Inline Actions
     function appendInlineActions(parent, getActions, key) {
       const count = Math.min(getActions().length, current.inlineActionCount || 1);
       for (let index = 0; index < count; index++) {
@@ -203,10 +253,11 @@
         rows: rows.map(({ entry, files }) => [saveKey(entry), entry.owner, entry.title, entry.name, entry.size, entry.external, entry.downloaded,
           files.map((file) => [file.file, file.path, file.size])]),
         users: options.users || [], toggles: Boolean(options.onToggle), empty: options.emptyText, inlineActions: options.inlineActionCount || 1,
+        fileActionMenu: Boolean(options.fileActionMenu),
         actions: rows.map(({ entry, files }) => [(options.actions?.(entry) || []).length,
           files.map((file) => (options.fileActions?.(entry, file) || options.actions?.(entry) || []).length)]),
       });
-      if (signature === nextSignature) { syncSelection(); return; }
+      if (signature === nextSignature) { closeMenu(); syncSelection(); return; }
       signature = nextSignature; closeMenu(); stateVersion++; checks = []; buttons = []; selectedRows = [];
       container.replaceChildren();
       if (!entries.length) container.appendChild(node('p', 'cmp-empty', options.emptyText || uiText('No saves in this view.')));
@@ -225,7 +276,7 @@
             for (const entry of items) {
               const key = saveKey(entry);
               const getEntry = () => entryMap.get(key);
-              const getActions = () => current.actions?.(getEntry()) || [];
+              const getActions = () => getEntry() ? current.actions?.(getEntry()) || [] : [];
               if (items.length === 1 && getActions().length) {
                 context(game.summary, getActions);
                 appendInlineActions(game.summary, getActions, key);
@@ -240,8 +291,9 @@
               }
               for (const file of files) {
                 const identity = fileKey(file), getFile = () => fileMap.get(key)?.get(identity);
-                const fileActions = () => current.fileActions?.(getEntry(), getFile()) || getActions();
-                const open = () => current.onOpen ? { run: () => current.onOpen(getEntry(), getFile()) } : fileActions()[0];
+                const fileActions = () => getEntry() && getFile() ? current.fileActions?.(getEntry(), getFile()) || getActions() : [];
+                const open = () => !getEntry() || !getFile() ? null
+                  : current.onOpen ? { run: () => current.onOpen(getEntry(), getFile()) } : fileActions()[0];
                 const line = node('div', 'cmp-tree-row cmp-file');
                 const label = node('button', 'cmp-file-open', file.file); label.type = 'button';
                 label.dataset.treeFocus = `${key}:${identity}:file`; label.title = file.path || file.file;
@@ -250,9 +302,10 @@
                 selectedRows.push({ line, selected: () => current.selectedFile?.(getEntry(), getFile()) });
                 line.append(label, node('span', 'cmp-tree-meta', sizeText(file.size)));
                 if (items.length > 1 && current.inlineActionCount > 1 && file === files[0]) appendInlineActions(line, getActions, key);
-                for (const action of fileActions().filter((item) => item.id === 'mySaveExportBtn' || item.id === 'mySaveImportBtn')) {
-                  line.appendChild(actionButton(() => action, `${key}:${identity}:${action.id}`));
-                }
+                if (current.fileActionMenu) line.appendChild(menuButton(fileActions, `${key}:${identity}`));
+                else for (const action of fileActions().filter((item) => item.id === 'mySaveExportBtn' || item.id === 'mySaveImportBtn')) {
+                    line.appendChild(actionButton(() => fileActions().find(item => item.id === action.id), `${key}:${identity}:${action.id}`));
+                  }
                 context(label, fileActions); context(line, fileActions); game.details.appendChild(line);
               }
             }

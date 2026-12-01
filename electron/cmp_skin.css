@@ -77,9 +77,9 @@ body[data-layout="cmp"] .cmp-tree-action + .cmp-tree-action { margin-left: 0; }
 body[data-layout="cmp"] .cmp-file-open { flex: 1; min-width: 0; padding: 3px 0; border: 0; background: transparent; color: var(--skin-link); text-align: left; font: inherit; font-size: 13px; overflow-wrap: anywhere; }
 .cmp-file-selected { background: var(--skin-selected); box-shadow: inset 2px 0 var(--skin-accent); }
 .cmp-empty { margin: 20px; color: var(--skin-muted); font-size: 13px; line-height: 1.7; }
-.cmp-context { position: fixed; z-index: 2000; min-width: 180px; padding: 5px; border: 1px solid var(--skin-edge); border-radius: 5px; background: var(--skin-panel); box-shadow: 0 8px 28px #0009; }
-.cmp-context button { display: block; width: 100%; padding: 8px 12px; border: 0; background: transparent; color: var(--skin-text); text-align: left; }
-.cmp-context button:hover:not(:disabled), .cmp-context button:focus-visible { background: var(--skin-selected); outline: 1px solid var(--skin-accent); }
+.cmp-context { position: fixed; z-index: 2000; min-width: 180px; padding: 5px; border: 1px solid var(--skin-edge, var(--border)); border-radius: 5px; background: var(--skin-panel, var(--bg-card)); box-shadow: 0 8px 28px #0009; }
+.cmp-context button { display: block; width: 100%; padding: 8px 12px; border: 0; background: transparent; color: var(--skin-text, var(--text)); text-align: left; }
+.cmp-context button:hover:not(:disabled), .cmp-context button:focus-visible { background: var(--skin-selected, var(--bg-status)); outline: 1px solid var(--skin-accent, var(--primary)); }
 @media (max-width: 900px) {
   body[data-layout="cmp"] .sidebar { width: 180px; }
   body[data-layout="cmp"] .cmp-connection { grid-template-columns: 1fr 1fr; margin: 12px 14px 0; }
@@ -108,7 +108,7 @@ body[data-layout="cmp"] .nav-item:hover, body[data-layout="cmp"] .cmp-nav-btn:ho
 body[data-layout="cmp"] .nav-item.active { color: var(--skin-selected-text); }
 .cmp-tree-row:hover { --skin-text: var(--skin-hover-text); --skin-muted: var(--skin-hover-text); --skin-link: var(--skin-hover-text); }
 .cmp-file-selected { --skin-text: var(--skin-selected-text); --skin-muted: var(--skin-selected-text); --skin-link: var(--skin-selected-text); }
-.cmp-context button:hover:not(:disabled), .cmp-context button:focus-visible { color: var(--skin-selected-text); }
+.cmp-context button:hover:not(:disabled), .cmp-context button:focus-visible { color: var(--skin-selected-text, var(--text)); }
 
 .skin-warnings { margin-top: 10px; font-size: 12px; color: var(--text-2); }
 .skin-warnings summary { cursor: pointer; color: var(--gold); }

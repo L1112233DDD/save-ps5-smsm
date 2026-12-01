@@ -69,6 +69,46 @@ test('theme actions and file drops use shared commands and honor busy controls',
   assert.equal(f.document.querySelector('button[disabled]').textContent, 'Unavailable');
 });
 
+test('unchanged busy updates skip button scans while replacement theme actions stay locked', t => {
+  const f = fixture(t);
+  const query = f.document.querySelectorAll.bind(f.document);
+  let scans = 0;
+  t.mock.method(f.document, 'querySelectorAll', selector => {
+    if (selector === '[data-ui-action]') scans++;
+    return query(selector);
+  });
+  const observer = new f.dom.window.MutationObserver(() => {});
+  observer.observe(f.document.body, { subtree: true, attributes: true, attributeFilter: ['disabled'] });
+  t.after(() => observer.disconnect());
+  const dispatch = busy => f.document.dispatchEvent(new f.dom.window.CustomEvent('garlic-ui-busy', { detail: { busy } }));
+  const action = () => f.document.querySelector('[data-ui-theme-host] [data-ui-action="encrypt-save"]');
+
+  f.api.apply(f.theme);
+  f.api.setBusy(true);
+  assert.equal(action().disabled, true);
+  assert.equal(scans, 2);
+  observer.takeRecords();
+  f.api.setBusy(true); dispatch(true);
+  assert.equal(scans, 2, 'Repeated locked states must not rescan the document');
+  assert.equal(observer.takeRecords().length, 0, 'Repeated locked states must not rewrite button attributes');
+
+  const previous = action();
+  f.api.apply({ ...f.theme, revision: 'replacement' });
+  assert.notEqual(action(), previous);
+  assert.equal(action().disabled, true, 'New theme buttons must inherit the active busy state');
+  assert.equal(f.document.querySelector('[data-ui-theme-host] [data-ui-action="open-library"]').disabled, false);
+  assert.equal(scans, 3);
+
+  dispatch(false);
+  assert.equal(action().disabled, false);
+  assert.equal(f.document.querySelector('[data-ui-theme-host] button[disabled]').textContent, 'Unavailable');
+  assert.equal(scans, 4);
+  observer.takeRecords();
+  f.api.setBusy(false); dispatch(false);
+  assert.equal(scans, 4, 'Repeated unlocked states must not rescan the document');
+  assert.equal(observer.takeRecords().length, 0, 'Repeated unlocked states must not rewrite button attributes');
+});
+
 test('invalid templates leave current controls intact and reject executable markup or duplicate slots', t => {
   const f = fixture(t);
   const input = f.document.getElementById('retainedInput');
@@ -93,6 +133,56 @@ test('a failed stylesheet restores the default layout once and ignores stale cal
   assert.equal(f.warnings.length, 1);
   assert.match(f.warnings[0], /stylesheet/);
   assert.deepEqual(f.states, [true, true, false]);
+});
+
+test('startup style readiness waits for the selected stylesheet to finish', async t => {
+  const f = fixture(t);
+  f.api.apply(f.theme);
+  let ready = false;
+  const waiting = f.api.whenReady().then(() => { ready = true; });
+  await tick();
+  assert.equal(ready, false);
+  f.document.getElementById('skinThemeStylesheet').dispatchEvent(new f.dom.window.Event('load'));
+  await waiting;
+  assert.equal(ready, true);
+  assert.equal(f.document.body.dataset.themeLayout, f.theme.id);
+});
+
+test('startup style readiness follows replacement styles and ignores stale completion', async t => {
+  const f = fixture(t);
+  f.api.apply(f.theme);
+  const stale = f.document.getElementById('skinThemeStylesheet').onload;
+  let ready = false;
+  const waiting = f.api.whenReady().then(() => { ready = true; });
+  f.api.apply({ ...f.theme, stylesheet: 'garlic-skin://ext-test/theme.css?v=2' });
+  stale();
+  await tick();
+  assert.equal(ready, false);
+  f.document.getElementById('skinThemeStylesheet').dispatchEvent(new f.dom.window.Event('load'));
+  await waiting;
+  assert.equal(ready, true);
+});
+
+test('a failed or reset startup stylesheet releases readiness with the default layout', async t => {
+  for (const fail of [false, true]) {
+    const f = fixture(t);
+    f.api.apply(f.theme);
+    const waiting = f.api.whenReady();
+    if (fail) f.document.getElementById('skinThemeStylesheet').dispatchEvent(new f.dom.window.Event('error'));
+    else f.api.reset();
+    await waiting;
+    assert.equal(f.document.querySelector('[data-ui-theme-host]'), null);
+    assert.equal(f.document.querySelector('body > .sidebar').hidden, false);
+  }
+});
+
+test('a hanging startup stylesheet falls back after its bounded wait', async t => {
+  const f = fixture(t);
+  f.api.apply(f.theme);
+  await f.api.whenReady(5);
+  assert.equal(f.document.getElementById('skinThemeStylesheet'), null);
+  assert.equal(f.document.querySelector('[data-ui-theme-host]'), null);
+  assert.match(f.warnings[0], /too long/);
 });
 
 test('CSS-only themes preserve the original structure and core themed pages', t => {

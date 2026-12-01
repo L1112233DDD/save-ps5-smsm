@@ -95,10 +95,11 @@
             <div id="consoleNetwork" class="console-network" hidden>
               <div class="network-actions">
                 <button id="networkRefresh" type="button" disabled>Check network</button>
-                <button id="networkEnable" type="button" title="Windows may briefly reconnect this adapter." hidden>Enable IPv6</button>
+                <button id="networkProperties" type="button" title="Open Windows Network Connections, then choose your adapter's Properties." hidden>Adapter settings…</button>
                 <button id="firewallHelperBtn" type="button" title="Allow local transfer ports until GarlicTransfer closes.">Allow local network access</button>
               </div>
-              <span id="networkStatus" role="status"></span>
+              <span id="networkStatus" role="status"><button id="networkProfile" class="network-profile" type="button" hidden disabled></button></span>
+              <span id="networkInstructions" class="hint" role="status"></span>
               <span id="firewallStatus" role="status"></span>
             </div>
           </div>
@@ -238,9 +239,9 @@
         <div class="wizard-steps">
           <button class="wizard-step active" data-step="0" type="button"><span class="step-num">1</span> Browse</button>
           <span class="step-arrow"></span>
-          <button class="wizard-step" data-step="1" type="button"><span class="step-num">2</span> Select</button>
+          <button class="wizard-step" data-step="1" type="button" disabled><span class="step-num">2</span> Select</button>
           <span class="step-arrow"></span>
-          <button class="wizard-step" data-step="2" type="button"><span class="step-num">3</span> Edit</button>
+          <button class="wizard-step" data-step="2" type="button" disabled><span class="step-num">3</span> Edit</button>
         </div>
 
         <div class="wizard-viewport">
@@ -299,6 +300,10 @@
                 </table>
               </div>
             </section>
+          </div>
+
+          <!-- Step 1: Selected save -->
+          <div class="wizard-panel" data-wizard="1" hidden>
             <section id="selectedSavePanel" class="card" hidden>
               <div class="page-header">
                 <h2 id="selectedSaveName">Save</h2>
@@ -326,10 +331,11 @@
                 <button id="confirmResignBtn" class="secondary" type="button">Resign &amp; export</button>
               </div>
             </section>
+            <button class="wizard-back" data-go="0" type="button">← Back to saves</button>
           </div>
 
           <!-- Step 2: Editor workspace -->
-          <div class="wizard-panel" data-wizard="2">
+          <div class="wizard-panel" data-wizard="2" hidden>
             <section id="workspacePanel" class="card workspace-card">
               <div class="workspace-header">
                 <div class="workspace-heading"><h2>Edit your save</h2></div>
@@ -377,7 +383,7 @@
 
               </div>
             </section>
-            <button class="wizard-back" data-go="0" type="button">← Back to save</button>
+            <button class="wizard-back" data-go="1" type="button">← Back to save</button>
           </div>
         </div>
 
@@ -492,12 +498,11 @@
           <summary class="card-toggle">Advanced connection settings</summary>
           <div class="settings-grid adv-grid">
             <label>Upload display name<input id="uploadDisplayName" value="GarlicTransfer" maxlength="32" spellcheck="false"></label>
-            <label>PC IPv6 interface<input id="interface" value="wlp4s0" spellcheck="false"></label>
+            <label>PC IPv6 interface<input id="interface" value="" placeholder="Automatic" spellcheck="false"></label>
             <label>Client hardware ID (0 = auto)<input id="hardware" value="0" inputmode="numeric"></label>
             <label>Source command port<input id="sourcePort" value="1004" inputmode="numeric"></label>
             <label>Source data port<input id="dataPort" value="1005" inputmode="numeric"></label>
             <label>Discovery UDP port<input id="discoveryPort" value="1006" inputmode="numeric"></label>
-            <label class="checkbox wide"><input id="preferIpv6" type="checkbox" checked> Use IPv6 channel (default)</label>
           </div>
         </details>
 
@@ -522,6 +527,20 @@
       <pre id="log" aria-live="polite" data-i18n-skip></pre>
     </div>
   </div>
+
+  <dialog id="updateRequiredDialog" class="modal" aria-labelledby="updateRequiredHeading" aria-describedby="updateRequiredDescription updateRequiredVersions updateRequiredPackage">
+    <h2 id="updateRequiredHeading">Update Available</h2>
+    <p id="updateRequiredVersions"></p>
+    <p id="updateRequiredPackage" class="modal-hint"></p>
+    <p id="updateRequiredDescription">Download the latest version now, or choose Download Later to continue this session.</p>
+    <h3 id="updateRequiredNotesHeading">Release notes</h3>
+    <div id="updateRequiredNotes" class="update-release-notes" role="region" aria-labelledby="updateRequiredNotesHeading" tabindex="0"></div>
+    <p id="updateRequiredStatus" class="modal-hint" role="status" aria-live="polite"></p>
+    <div class="modal-actions">
+      <button id="updateRequiredDownload" class="btn-primary" type="button" autofocus>Download update</button>
+      <button id="updateRequiredLater" type="button">Download Later</button>
+    </div>
+  </dialog>
 
   <dialog id="fileEditorDialog" class="modal file-editor-modal" aria-labelledby="fileEditorDialogHeading">
     <div class="editor-modal-heading">
@@ -662,6 +681,7 @@
   <script src="download_search.js"></script>
   <script src="console_info.js"></script>
   <script src="console_locator.js"></script>
+  <script src="update_prompt.js"></script>
   <script src="renderer.js"></script>
   <script src="accounts_ui.js"></script>
   <script src="workspace_tree.js"></script>

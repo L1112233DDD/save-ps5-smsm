@@ -11,6 +11,8 @@ import time
 from contextlib import closing
 from pathlib import Path
 
+import psutil
+
 from poc.dt_layout import metadata_file, profile_root, manifest_paths, root_manifest, existing_payload, user_registry_file
 from poc.dt_download import ACCOUNT_REGISTRY, DtChannel, discovery_versions, download_entry, download_metadata, launch_console, read_user_registry
 from poc.dt_metadata import optional_save_identity
@@ -67,6 +69,83 @@ def entry_kind(path, target_type):
     if target_type == 2:
         return "media"
     return "other"
+
+
+# Function = IPv6 Policy
+def native_ipv6_disabled():
+    if sys.platform != "win32":
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters",
+                            0, winreg.KEY_QUERY_VALUE) as key:
+            value, _ = winreg.QueryValueEx(key, "DisabledComponents")
+    except FileNotFoundError:
+        return False
+    if not isinstance(value, int):
+        raise ValueError("Windows IPv6 policy is unreadable")
+    return bool(value & 0x10)
+
+
+# Function = Transfer Network
+def resolve_transfer_network(options):
+    resolved = dict(options)
+    if options.get("preferIpv6") != "auto":
+        return resolved
+    resolved["preferIpv6"] = False
+    try:
+        client = str(options.get("clientHost", ""))
+        address = ipaddress.ip_address(client.split("%", 1)[0])
+        if address.version == 6:
+            resolved["preferIpv6"] = True
+        else:
+            if native_ipv6_disabled():
+                emit("log", message="Automatic channel: IPv6 is disabled in Windows; using IPv4.")
+                return resolved
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                probe.connect((client, 1004))
+                local = ipaddress.ip_address(probe.getsockname()[0])
+            stats = psutil.net_if_stats()
+            for name, addresses in psutil.net_if_addrs().items():
+                if not any(item.family == socket.AF_INET
+                           and ipaddress.ip_address(item.address.split("%", 1)[0]) == local
+                           for item in addresses):
+                    continue
+                if not getattr(stats.get(name), "isup", False):
+                    emit("log", message=f"Automatic channel: adapter {name} is not active; using IPv4.")
+                    return resolved
+                for item in addresses:
+                    if item.family != socket.AF_INET6:
+                        continue
+                    value, _, zone = item.address.partition("%")
+                    if not ipaddress.ip_address(value).is_link_local:
+                        continue
+                    try:
+                        index = int(zone) if zone.isdigit() else socket.if_nametoindex(name)
+                    except (AttributeError, OSError, ValueError):
+                        continue
+                    if not 0 < index <= 0xffffffff:
+                        continue
+                    try:
+                        with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as ipv6_probe:
+                            ipv6_probe.bind((value, 0, 0, index))
+                    except OSError:
+                        continue
+                    resolved.update(preferIpv6=True, interface=str(index))
+                    emit("log", message=f"Automatic channel: IPv6 is available on {name}.")
+                    break
+                if not resolved["preferIpv6"]:
+                    emit("log", message=f"Automatic channel: IPv6 is unavailable on {name}; using IPv4.")
+                break
+            else:
+                emit("log", message="Automatic channel: the PS5 adapter could not be identified; using IPv4.")
+    except (OSError, ValueError, AttributeError, RuntimeError, ImportError, psutil.Error) as error:
+        resolved["preferIpv6"] = False
+        emit("log", message=f"Automatic channel: adapter detection failed; using IPv4. {error}")
+    if resolved["preferIpv6"]:
+        resolved.update(skipLaunch=False, skipPower=False)
+    return resolved
 
 
 def channel_host(client, interface, response, prefer_ipv6=False):
@@ -237,6 +316,7 @@ def index_downloaded_manifests(output):
 
 
 def download(options):
+    options = resolve_transfer_network(options)
     oracle_host = options["oracleHost"]
     oracle_port = int(options.get("oraclePort", 9022))
     client = options["clientHost"]

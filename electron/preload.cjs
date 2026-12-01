@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('saveAccounts', {
 });
 
 contextBridge.exposeInMainWorld('saveTransfer', {
+  appearanceReady: () => ipcRenderer.send('app:appearance-ready'),
   confirm: (message) => ipcRenderer.invoke('app:confirm', message),
   getSkins: () => ipcRenderer.invoke('skins:list'),
   getSkinMascot: (id) => ipcRenderer.invoke('skins:mascot', id),
@@ -41,7 +42,8 @@ contextBridge.exposeInMainWorld('saveTransfer', {
   firewallAvailable: process.platform === 'win32',
   runFirewallHelper: () => ipcRenderer.invoke('windows:firewall-helper'),
   getNetworkStatus: host => ipcRenderer.invoke('windows:network-status', host),
-  enableIpv6: (host, interfaceIndex) => ipcRenderer.invoke('windows:enable-ipv6', host, interfaceIndex),
+  openAdapterProperties: (host, interfaceIndex) => ipcRenderer.invoke('windows:adapter-properties', host, interfaceIndex),
+  setNetworkProfile: (host, interfaceIndex, profile) => ipcRenderer.invoke('windows:set-network-profile', host, interfaceIndex, profile),
   chooseOutput: () => ipcRenderer.invoke('dialog:output'),
   chooseMetadata: () => ipcRenderer.invoke('dialog:metadata'),
   chooseAssets: () => ipcRenderer.invoke('dialog:assets'),

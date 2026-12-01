@@ -22,12 +22,23 @@ for (const id of [
 myControls.mySavesTab = document.getElementById('libraryPage');
 const editorButtons = [...myControls.fileEditorDialog.querySelectorAll('button')];
 const editorInputs = [...myControls.fileEditorDialog.querySelectorAll('.editor-tools input')];
+const libraryPanels = [...myControls.mySavesTab.querySelectorAll('.wizard-panel')];
+const librarySteps = [...myControls.mySavesTab.querySelectorAll('.wizard-step')];
+const libraryBackButtons = [...myControls.mySavesTab.querySelectorAll('.wizard-back')];
+const workspaceHeader = document.querySelector('.workspace-header');
 
-let currentWizardStep = 0;
+let currentWizardStep = 0, libraryFocus = null, libraryBusy = false;
+// Function = Library Step
 function goToLibraryStep(step) {
+  if (step === 2 && !decryptedWorkspace) step = selectedLocalSave ? 1 : 0;
+  if (step === 1 && !selectedLocalSave) step = 0;
+  if (step !== currentWizardStep) {
+    libraryFocus = step === 1 ? myControls.mySaveDecryptBtn : step === 2
+      ? librarySteps.find(button => button.dataset.step === '2') : myControls.mySavesSearch;
+  }
   currentWizardStep = step;
   const accountControls = myControls.workspaceAccountControls;
-  const accountHost = step <= 1 ? myControls.selectedSavePanel : document.querySelector('.workspace-header');
+  const accountHost = step <= 1 ? myControls.selectedSavePanel : workspaceHeader;
   if (accountControls && accountHost && accountControls.parentElement !== accountHost) {
     if (step === 0) myControls.selectedSavePanel.append(accountControls);
     else if (step === 1) accountHost.prepend(accountControls);
@@ -36,27 +47,46 @@ function goToLibraryStep(step) {
   const currentAccount = myControls.workspaceCurrentAccount;
   const currentAccountHost = step === 1 ? accountControls : myControls.workspaceAccountSlot;
   if (currentAccount.parentElement !== currentAccountHost) currentAccountHost.prepend(currentAccount);
-  for (const panel of document.querySelectorAll('.wizard-panel')) {
+  for (const panel of libraryPanels) {
     const isTarget = panel.dataset.wizard === String(step);
     panel.classList.toggle('active', isTarget);
+    panel.hidden = !isTarget;
   }
-  for (const btn of document.querySelectorAll('.wizard-step')) {
+  for (const btn of librarySteps) {
     const s = Number(btn.dataset.step);
     btn.classList.toggle('active', s === step);
     btn.classList.toggle('done', s < step);
   }
+  updateLibrarySteps();
   updateTitleControls();
 }
-for (const btn of document.querySelectorAll('.wizard-step')) {
+// Function = Step Controls
+function updateLibrarySteps() {
+  const blocked = saveControlsBlocked();
+  for (const button of librarySteps) {
+    const step = Number(button.dataset.step);
+    button.disabled = blocked || (step === 1 && !selectedLocalSave) || (step === 2 && !decryptedWorkspace);
+  }
+  for (const button of libraryBackButtons) button.disabled = blocked;
+  if (!blocked && libraryFocus) {
+    const target = libraryFocus;
+    libraryFocus = null;
+    if (!myControls.mySavesTab.hidden && !target.disabled && !target.closest('[hidden]')) target.focus({ preventScroll: true });
+  }
+}
+for (const btn of librarySteps) {
   btn.addEventListener('click', () => {
+    if (saveControlsBlocked()) return;
     const target = Number(btn.dataset.step);
     if (target === 1 && !selectedLocalSave) return;
     if (target === 2 && !decryptedWorkspace) return;
     goToLibraryStep(target);
   });
 }
-for (const btn of document.querySelectorAll('.wizard-back')) {
-  btn.addEventListener('click', () => goToLibraryStep(Number(btn.dataset.go)));
+for (const btn of libraryBackButtons) {
+  btn.addEventListener('click', () => {
+    if (!saveControlsBlocked()) goToLibraryStep(Number(btn.dataset.go));
+  });
 }
 
 let mySaves = [];
@@ -383,7 +413,6 @@ function setMyOperation(value) {
   mySaveOperation = value;
   myControls.localConsoleSelect.disabled = value;
   myControls.localUserSelect.disabled = value;
-  cmpLayout.setLibraryBusy(value);
   for (const button of document.querySelectorAll('#libraryPage button')) button.disabled = value;
   myControls.resignAccountId.disabled = value;
   myControls.encryptAccountId.disabled = value;
@@ -396,7 +425,7 @@ function setMyOperation(value) {
 }
 
 async function runMyOperation(action) {
-  if (accountClosing || mySaveOperation || activeTransfer || browseSessionActive) {
+  if (saveControlsBlocked()) {
     myStatus(uiText('Finish the current transfer or save operation first.'));
     return null;
   }
@@ -512,13 +541,15 @@ function renderLocalUsers(ids, users) {
 // Function = Local Tree
 const libraryTree = window.SaveTreeBridge.library({
   layout: cmpLayout, onOpen: (save) => selectMySave(save),
-  onAction: (action) => myControls[action].click(), isBusy: () => accountClosing || mySaveOperation,
+  getActions: localSaveActions,
+  isBusy: saveControlsBlocked,
 });
 const classicTreeLayout = window.CmpSkin.createTree(document.getElementById('classicLibraryTree'));
 const classicLibraryTree = window.SaveTreeBridge.library({
   layout: { setLibrary: (value) => classicTreeLayout.render(value) },
   onOpen: (save) => selectMySave(save),
-  onAction: (action) => myControls[action].click(), isBusy: () => accountClosing || mySaveOperation,
+  getActions: localSaveActions,
+  isBusy: saveControlsBlocked,
 });
 
 // Function = Search Saves
@@ -608,9 +639,10 @@ function attachSaveContextMenu(row, actions, select) {
 
 function localSaveActions(save) {
   const action = (label, control) => ({
+    id: control || null,
     label,
     run: async () => {
-      if (accountClosing || mySaveOperation || activeTransfer || browseSessionActive) return;
+      if (saveControlsBlocked()) return;
       if (!await selectMySave(save)) return;
       if (control) myControls[control].click();
     },
@@ -628,6 +660,8 @@ function localSaveActions(save) {
 
 function renderMySaves() {
   closeSaveContextMenu();
+  myControls.selectedSavePanel.hidden = !selectedLocalSave;
+  goToLibraryStep(currentWizardStep);
   const query = myControls.mySavesSearch.value.trim();
   const searched = searchedMySaves();
   myControls.mySavesSearchCount.hidden = !query || !mySaves.length;
@@ -635,7 +669,7 @@ function renderMySaves() {
     ? uiText`· ${searched.length} of ${mySaves.length} saves in ${myTitleGroups(searched).size} titles` : '';
   if (cmpLayout.active) {
     libraryTree.render({ saves: searched, users: cmpLocalUsers,
-      filter: myControls.localUserSelect.value.toLowerCase(), busy: mySaveOperation, selected: selectedLocalSave,
+      filter: myControls.localUserSelect.value.toLowerCase(), busy: saveControlsBlocked(), selected: selectedLocalSave,
       emptyText: query && mySaves.length ? uiText`No saves match “${query}”.` : undefined });
     return;
   }
@@ -658,7 +692,7 @@ function renderClassicMySaves() {
     saves: searchedMySaves(),
     users: cmpLocalUsers,
     filter: myControls.localUserSelect.value.toLowerCase(),
-    busy: mySaveOperation,
+    busy: saveControlsBlocked(),
     selected: selectedLocalSave,
     emptyText: query && mySaves.length ? uiText`No saves match “${query}”.` : emptyLocalMessage(),
   });
@@ -777,13 +811,13 @@ function applyMySaveSelection(save) {
   myControls.selectedSaveDetails.textContent = uiText`${save.file.file} · Entry ${save.entry.id} · ${(save.file.size / 0x100000).toFixed(1)} MiB · ${save.entry.title}`;
   myControls.resignPanel.hidden = true;
   renderMySaves();
-  goToLibraryStep(0);
+  goToLibraryStep(1);
   myStatus(uiText`${save.file.file} selected. Choose what you want to do next.`);
   return true;
 }
 
 function selectMySave(save) {
-  if (accountClosing || mySaveOperation || activeTransfer || browseSessionActive) return false;
+  if (saveControlsBlocked()) return false;
   if (!decryptedWorkspace || (selectedLocalSave && localSaveKey(save) === localSaveKey(selectedLocalSave))) {
     return applyMySaveSelection(save);
   }
@@ -954,6 +988,12 @@ function saveControlsBlocked() {
 // Function = Editor Controls
 function updateMyFileActions() {
   const blocked = saveControlsBlocked();
+  if (libraryBusy !== blocked) {
+    libraryBusy = blocked;
+    cmpLayout.setLibraryBusy(blocked);
+    classicTreeLayout.setBusy(blocked);
+  }
+  updateLibrarySteps();
   myControls.encryptExternalBtn.disabled = blocked;
   const readOnly = Boolean(selectedWorkspaceFile?.readOnly);
   const editable = !blocked && selectedWorkspaceFile && !readOnly;

@@ -75,13 +75,13 @@ function setLimit(f, value) {
 
 test('Windows network controls stay beside the selected console on Locate PS5 in both layouts', async t => {
   const checks = [], changes = [];
-  let completeEnable;
+  let completeOpen;
   const adapter = { interfaceAlias: 'Ethernet', interfaceIndex: 12, profile: 'Public', ipv6Enabled: false, linkLocalAddress: '' };
   const ready = { ...adapter, ipv6Enabled: true, linkLocalAddress: 'fe80::123%12' };
   const f = await app(t, { interface: 'wlp4s0' }, {
     firewallAvailable: true,
     getNetworkStatus: async host => { checks.push(host); return changes.length ? ready : adapter; },
-    enableIpv6: (host, index) => { changes.push([host, index]); return new Promise(resolve => { completeEnable = resolve; }); },
+    openAdapterProperties: (host, index) => { changes.push([host, index]); return new Promise(resolve => { completeOpen = resolve; }); },
   });
   const el = id => f.document.getElementById(id);
   assert.ok(el('consoleTargetGroup').contains(el('consoleNetwork')));
@@ -91,29 +91,46 @@ test('Windows network controls stay beside the selected console on Locate PS5 in
   radio(f, 'jb', consoles[0].host).click();
   assert.deepEqual(checks, []);
   radio(f, 'ofw', consoles[1].host).click();
-  await until(() => !el('networkEnable').hidden, 'Enable did not appear for the disabled adapter');
+  await until(() => !el('networkProperties').disabled, 'Adapter settings did not appear for the disabled adapter');
   assert.deepEqual(checks, [consoles[1].host]);
   assert.match(el('networkStatus').textContent, /Ethernet · Public · IPv6 off/);
   assert.equal(f.window.options().interface, '12');
   el('settingsSave').click();
   await until(() => f.window.cmpFixture.calls.settings.length > 0, 'Settings were not saved');
+  assert.equal(el('interface').value, 'wlp4s0');
   assert.equal(f.window.cmpFixture.calls.settings.at(-1).interface, 'wlp4s0');
-  el('interface').value = '33';
+  assert.equal(f.window.options().interface, '12');
+  el('interface').value = ' 33 ';
   assert.equal(f.window.options().interface, '33');
-  el('networkEnable').click();
+  let saved = f.window.cmpFixture.calls.settings.length;
+  el('settingsSave').click();
+  await until(() => f.window.cmpFixture.calls.settings.length > saved, 'The interface ID was not saved');
+  assert.equal(f.window.cmpFixture.calls.settings.at(-1).interface, '33');
+  el('interface').value = '';
+  assert.equal(f.window.options().interface, '12');
+  saved = f.window.cmpFixture.calls.settings.length;
+  el('settingsSave').click();
+  await until(() => f.window.cmpFixture.calls.settings.length > saved, 'The automatic interface preference was not saved');
+  assert.equal(f.window.cmpFixture.calls.settings.at(-1).interface, '');
+  el('networkProperties').click();
   for (const id of ['discoverBtn', 'manualConnectBtn', 'downloadBtn', 'uploadBtn', 'pairBtn']) assert.equal(el(id).disabled, true, id);
   assert.equal(radio(f, 'ofw', consoles[0].host).disabled, true);
-  completeEnable(ready);
+  completeOpen({ opened: 'connections', interfaceAlias: adapter.interfaceAlias });
+  await until(() => el('networkInstructions').textContent.includes('right-click Ethernet'), 'Adapter instructions were not displayed');
+  f.window.dispatchEvent(new f.window.Event('focus'));
   await until(() => el('networkStatus').textContent.includes('IPv6 ready'), 'Updated IPv6 status was not shown');
   assert.deepEqual(changes, [[consoles[1].host, 12]]);
-  assert.equal(el('networkEnable').hidden, true);
+  assert.equal(el('networkProperties').hidden, false);
+  assert.equal(el('preferIpv6'), null);
+  assert.equal(f.window.options().preferIpv6, 'auto');
+  assert.match(el('networkStatus').textContent, /Automatic: IPv6/);
   for (const id of ['discoverBtn', 'manualConnectBtn', 'downloadBtn', 'uploadBtn', 'pairBtn']) assert.equal(el(id).disabled, false, id);
   assert.equal(el('networkStatus').title, ready.linkLocalAddress);
   assert.equal(f.document.body.dataset.layout, 'cmp');
   for (const page of ['download', 'upload', 'library', 'settings']) {
     f.document.querySelector(`[data-page="${page}"]`).click();
     assert.equal(el('consolePage').hidden, true, page);
-    for (const id of ['networkRefresh', 'networkEnable', 'firewallHelperBtn']) {
+    for (const id of ['networkRefresh', 'networkProperties', 'firewallHelperBtn']) {
       assert.ok(el('consoleTargetGroup').contains(el(id)), `${id} left Locate PS5 on ${page}`);
       assert.equal(el('cmpConnection').contains(el(id)), false);
     }
@@ -125,13 +142,13 @@ test('Windows network controls stay beside the selected console on Locate PS5 in
   assert.equal(el('consolePage').hidden, false);
   assert.equal(el('transferConsoleHost').value, consoles[1].host);
   el('networkRefresh').click();
-  await until(() => checks.length === 2 && el('networkStatus').textContent.includes('IPv6 ready'), 'Network refresh failed after navigation');
+  await until(() => checks.length === 3 && el('networkStatus').textContent.includes('IPv6 ready'), 'Network refresh failed after navigation');
   el('firewallHelperBtn').click();
   await until(() => el('firewallStatus').textContent.includes('Local network access is allowed'), 'Firewall action failed after navigation');
   assert.deepEqual(f.errors, []);
 });
 
-test('pending network checks cannot change the new selection, and browsing locks IPv6 changes', async t => {
+test('pending network checks cannot change the new selection, and browsing locks adapter settings', async t => {
   let release;
   const pending = new Promise(resolve => { release = resolve; });
   const adapter = { interfaceAlias: 'Wi-Fi', interfaceIndex: 3, profile: 'Private', ipv6Enabled: false, linkLocalAddress: '' };
@@ -141,16 +158,317 @@ test('pending network checks cannot change the new selection, and browsing locks
   radio(f, 'ofw', consoles[0].host).click();
   el('manualHost').value = consoles[1].host;
   el('manualConnectBtn').click();
-  await until(() => !el('networkEnable').disabled, 'Manual target selection did not check the adapter');
+  await until(() => !el('networkProperties').disabled, 'Manual target selection did not check the adapter');
   release({ ...adapter, interfaceAlias: 'Old adapter' });
   await pending;
   assert.match(el('networkStatus').textContent, /^Wi-Fi · Private/);
   f.window.cmpFixture.emit({ type: 'ready', users: [], message: 'Ready to download' });
-  assert.equal(el('networkEnable').disabled, true);
+  assert.equal(el('networkProperties').disabled, true);
   f.window.saveTransfer.getNetworkStatus = async () => { throw new Error('route unavailable'); };
   el('networkRefresh').click();
   await until(() => el('networkStatus').textContent.includes('route unavailable'), 'Network query error was hidden');
-  assert.equal(el('networkEnable').hidden, true);
+  assert.equal(el('networkProperties').hidden, false);
+  assert.deepEqual(f.errors, []);
+});
+
+test('clicking Public and Private changes the routed Windows profile after confirmation', async t => {
+  const changes = [], confirmations = [];
+  let approve, complete;
+  let adapter = { interfaceAlias: 'Ethernet', interfaceIndex: 12, profile: 'Public', ipv6Enabled: true, linkLocalAddress: 'fe80::12' };
+  const f = await app(t, {}, {
+    firewallAvailable: true,
+    getNetworkStatus: async () => ({ ...adapter }),
+    confirm: message => { confirmations.push(message); return new Promise(resolve => { approve = resolve; }); },
+    setNetworkProfile: (host, index, profile) => {
+      changes.push([host, index, profile]);
+      return new Promise(resolve => { complete = () => { adapter = { ...adapter, profile }; resolve(adapter); }; });
+    },
+  });
+  const el = id => f.document.getElementById(id);
+  await f.find(); radio(f, 'ofw', consoles[1].host).click();
+  await until(() => !el('networkProfile').disabled, 'Public profile was not clickable');
+  assert.equal(el('networkProfile').textContent, 'Public');
+  assert.ok(el('networkStatus').contains(el('networkProfile')));
+  el('networkProfile').focus();
+  el('networkProfile').click();
+  await until(() => confirmations.length === 1, 'Profile change did not ask for confirmation');
+  assert.match(confirmations[0], /Ethernet from Public to Private/);
+  assert.match(confirmations[0], /administrator approval/);
+  for (const id of ['networkProfile', 'networkProperties', 'networkRefresh', 'firewallHelperBtn', 'discoverBtn', 'manualConnectBtn', 'downloadBtn', 'uploadBtn', 'pairBtn']) {
+    assert.equal(el(id).disabled, true, id);
+  }
+  assert.deepEqual(changes, []);
+  approve(true);
+  await until(() => changes.length === 1, 'Approved profile change did not reach Windows');
+  assert.deepEqual(changes[0], [consoles[1].host, 12, 'Private']);
+  complete();
+  await until(() => !el('networkProfile').disabled, 'Profile controls did not unlock');
+  assert.match(el('networkStatus').textContent, /Ethernet · Private · IPv6 ready/);
+  assert.equal(f.document.activeElement, el('networkProfile'));
+  el('networkProfile').click();
+  await until(() => confirmations.length === 2, 'Private profile did not offer Public');
+  assert.match(confirmations[1], /Private to Public/);
+  approve(false);
+  await until(() => !el('networkProfile').disabled, 'Cancel left profile controls locked');
+  assert.equal(changes.length, 1);
+  assert.equal(el('networkProfile').textContent, 'Private');
+  el('networkProfile').click();
+  await until(() => confirmations.length === 3, 'The cancelled profile action could not be retried');
+  approve(true);
+  await until(() => changes.length === 2, 'The approved Public change did not reach Windows');
+  complete();
+  await until(() => el('networkProfile').textContent === 'Public' && !el('networkProfile').disabled, 'Public result was not refreshed');
+  assert.deepEqual(changes[1], [consoles[1].host, 12, 'Public']);
+  assert.deepEqual(f.errors, []);
+});
+
+test('network profile confirmation cannot apply to a newer console selection or after closing starts', async t => {
+  let approve;
+  const changes = [];
+  const adapter = { interfaceAlias: 'Wi-Fi', interfaceIndex: 3, profile: 'Public', ipv6Enabled: true, linkLocalAddress: 'fe80::3' };
+  const f = await app(t, {}, {
+    firewallAvailable: true, getNetworkStatus: async () => ({ ...adapter }),
+    confirm: () => new Promise(resolve => { approve = resolve; }),
+    setNetworkProfile: async (...args) => { changes.push(args); return { ...adapter, profile: 'Private' }; },
+  });
+  const el = id => f.document.getElementById(id);
+  await f.find(); radio(f, 'ofw', consoles[1].host).click();
+  await until(() => !el('networkProfile').disabled, 'Profile control was not ready');
+  el('networkProfile').click();
+  await until(() => approve, 'Confirmation did not start');
+  f.window.selectNetworkHost(consoles[0].host);
+  approve(true);
+  await until(() => !el('networkProfile').disabled, 'New selection did not refresh');
+  assert.deepEqual(changes, []);
+  approve = null;
+  el('networkProfile').click();
+  await until(() => approve, 'Second confirmation did not start');
+  await f.calls.closeFlush();
+  approve(true);
+  await until(() => !f.window.networkChanging, 'Closing did not finish the profile confirmation');
+  assert.deepEqual(changes, []);
+  assert.equal(el('networkProfile').disabled, true);
+  f.calls.closeResume();
+  await until(() => !el('networkProfile').disabled, 'Cancelled closing did not restore the profile control');
+  assert.deepEqual(f.errors, []);
+});
+
+test('managed profiles stay read-only and cancelled elevation recovers through Check network', async t => {
+  let category = 'DomainAuthenticated';
+  const adapter = { interfaceAlias: 'Ethernet', interfaceIndex: 12, ipv6Enabled: true, linkLocalAddress: 'fe80::12' };
+  const f = await app(t, {}, {
+    firewallAvailable: true, getNetworkStatus: async () => ({ ...adapter, profile: category }),
+    setNetworkProfile: async () => { throw new Error('Administrator approval was cancelled. Network profile was not changed.'); },
+  });
+  const el = id => f.document.getElementById(id);
+  await f.find(); radio(f, 'ofw', consoles[1].host).click();
+  await until(() => !el('networkProfile').hidden, 'Managed profile was not displayed');
+  assert.equal(el('networkProfile').textContent, 'Domain');
+  assert.equal(el('networkProfile').disabled, true);
+  category = 'Unknown'; el('networkRefresh').click();
+  await until(() => el('networkProfile').textContent === 'Unknown', 'Unknown profile was not displayed');
+  assert.equal(el('networkProfile').disabled, true);
+  category = 'Public'; el('networkRefresh').click();
+  await until(() => !el('networkProfile').disabled, 'Public profile did not become clickable');
+  el('networkProfile').click();
+  await until(() => el('networkStatus').textContent.includes('approval was cancelled'), 'Elevation cancellation was hidden');
+  assert.equal(el('networkProfile').hidden, true);
+  assert.equal(el('networkRefresh').disabled, false);
+  assert.equal(el('discoverBtn').disabled, false);
+  el('networkRefresh').click();
+  await until(() => !el('networkProfile').disabled, 'A cancelled elevation prevented a later network check');
+  f.window.cmpFixture.emit({ type: 'ready', users: [], message: 'Ready to download' });
+  assert.equal(el('networkProfile').disabled, true);
+  assert.deepEqual(f.errors, []);
+});
+
+test('system-disabled and missing IPv6 keep adapter settings manual and report automatic IPv4', async t => {
+  const opens = [];
+  let adapter = { interfaceAlias: 'Ethernet', interfaceIndex: 12, profile: 'Private', ipv6Enabled: true,
+    ipv6BindingAvailable: true, ipv6SystemDisabled: true, linkLocalAddress: '' };
+  const f = await app(t, {}, {
+    firewallAvailable: true, getNetworkStatus: async () => ({ ...adapter }),
+    confirm: () => assert.fail('Opening Windows settings must not ask Garlic to modify IPv6'),
+    enableIpv6: () => assert.fail('Garlic must not change IPv6 settings'),
+    openAdapterProperties: async (...args) => { opens.push(args); return { opened: 'connections', interfaceAlias: adapter.interfaceAlias }; },
+  });
+  const el = id => f.document.getElementById(id);
+  await f.find(); radio(f, 'ofw', consoles[1].host).click();
+  await until(() => !el('networkProperties').disabled, 'System-disabled IPv6 did not offer adapter settings');
+  assert.match(el('networkStatus').textContent, /IPv6 disabled in Windows; the adapter checkbox alone cannot restore it/);
+  assert.match(el('networkStatus').textContent, /Automatic: IPv4/);
+  el('networkProperties').click();
+  await until(() => el('networkInstructions').textContent.includes('right-click Ethernet'), 'Manual Windows instructions were not displayed');
+  assert.deepEqual(opens.map(plain), [[consoles[1].host, 12]]);
+  assert.equal(el('networkProperties').hidden, false);
+  adapter = { ...adapter, ipv6SystemDisabled: false, ipv6BindingAvailable: false, ipv6Enabled: false };
+  f.window.dispatchEvent(new f.window.Event('focus'));
+  await until(() => el('networkStatus').textContent.includes('IPv6 unavailable'), 'Missing binding was not explained');
+  assert.match(el('networkStatus').textContent, /Windows adapter settings or repair Windows networking/);
+  assert.match(el('networkStatus').textContent, /Automatic: IPv4/);
+  assert.equal(el('networkProperties').hidden, false);
+  assert.equal(el('networkProperties').disabled, false);
+  assert.deepEqual(f.errors, []);
+});
+
+test('adapter settings remain available when network inspection fails and recheck on return', async t => {
+  const opens = [], checks = [];
+  let failed = true;
+  const adapter = { interfaceAlias: 'Wi-Fi', interfaceIndex: 3, profile: 'Private', ipv6Enabled: true, linkLocalAddress: 'fe80::3' };
+  const f = await app(t, {}, {
+    firewallAvailable: true,
+    getNetworkStatus: async host => { checks.push(host); if (failed) throw new Error('network inspection blocked'); return adapter; },
+    openAdapterProperties: async (...args) => { opens.push(args); return { opened: 'connections', interfaceAlias: '' }; },
+  });
+  const el = id => f.document.getElementById(id);
+  await f.find(); radio(f, 'ofw', consoles[1].host).click();
+  await until(() => el('networkStatus').textContent.includes('network inspection blocked'), 'Network error was not displayed');
+  assert.equal(el('networkProperties').disabled, false);
+  el('networkProperties').click();
+  await until(() => el('networkInstructions').textContent.includes('adapter used for your PS5'), 'Unknown-adapter instructions were not displayed');
+  assert.equal(opens.length, 1);
+  assert.equal(opens[0][0], consoles[1].host);
+  assert.equal(opens[0][1], undefined);
+  failed = false;
+  f.window.dispatchEvent(new f.window.Event('focus'));
+  await until(() => el('networkStatus').textContent.includes('Automatic: IPv6'), 'Returning from Windows did not refresh the channel');
+  assert.deepEqual(checks, [consoles[1].host, consoles[1].host]);
+  assert.equal(el('transferConsoleHost').value, consoles[1].host);
+  f.window.dispatchEvent(new f.window.Event('focus'));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(checks.length, 2, 'Ordinary focus must not repeatedly query Windows');
+  assert.deepEqual(f.errors, []);
+});
+
+test('returning before the adapter-settings launch resolves queues one recheck', async t => {
+  const checks = [];
+  let finishOpen;
+  const adapter = { interfaceAlias: 'Ethernet', interfaceIndex: 12, profile: 'Private', ipv6Enabled: false, linkLocalAddress: '' };
+  const f = await app(t, {}, {
+    firewallAvailable: true,
+    getNetworkStatus: async host => { checks.push(host); return adapter; },
+    openAdapterProperties: () => new Promise(resolve => { finishOpen = resolve; }),
+  });
+  const el = id => f.document.getElementById(id);
+  await f.find(); radio(f, 'ofw', consoles[1].host).click();
+  await until(() => !el('networkProperties').disabled, 'Adapter controls did not become ready');
+  el('networkProperties').click();
+  await until(() => finishOpen, 'Opening adapter settings did not begin');
+  f.window.dispatchEvent(new f.window.Event('focus'));
+  f.window.dispatchEvent(new f.window.Event('focus'));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(checks.length, 1, 'A pending launch must retain the queued return without starting a query');
+  finishOpen({ opened: 'connections', interfaceAlias: adapter.interfaceAlias });
+  await until(() => checks.length === 2 && !el('networkProperties').disabled, 'The queued return did not refresh after launch completion');
+  assert.deepEqual(checks, [consoles[1].host, consoles[1].host]);
+  f.window.dispatchEvent(new f.window.Event('focus'));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(checks.length, 2, 'Repeated focus must not duplicate the queued query');
+  finishOpen = null;
+  el('networkProperties').click();
+  await until(() => finishOpen, 'Opening settings a second time did not begin');
+  finishOpen({ opened: 'connections', interfaceAlias: adapter.interfaceAlias });
+  await until(() => !el('networkProperties').disabled, 'Second settings launch did not complete');
+  assert.equal(checks.length, 2, 'Launch completion alone must not simulate returning from Windows');
+  assert.deepEqual(f.errors, []);
+});
+
+test('returning from adapter settings waits for active work and does not restore a previous console', async t => {
+  const checks = [], opens = [];
+  const adapter = { interfaceAlias: 'Ethernet', interfaceIndex: 12, profile: 'Private', ipv6Enabled: false, linkLocalAddress: '' };
+  let ipv6Ready = false;
+  const f = await app(t, {}, {
+    firewallAvailable: true,
+    getNetworkStatus: async host => {
+      checks.push(host);
+      return ipv6Ready ? { ...adapter, ipv6Enabled: true, linkLocalAddress: 'fe80::12' } : adapter;
+    },
+    openAdapterProperties: async (...args) => { opens.push(args); return { opened: 'connections', interfaceAlias: adapter.interfaceAlias }; },
+  });
+  const el = id => f.document.getElementById(id);
+  await f.find(); radio(f, 'ofw', consoles[1].host).click();
+  await until(() => !el('networkProperties').disabled, 'Adapter controls did not become ready');
+  el('networkProperties').click();
+  await until(() => opens.length === 1 && !el('networkProperties').disabled, 'Opening settings did not finish');
+  f.window.cmpFixture.emit({ type: 'ready', users: [], message: 'Ready to download' });
+  f.window.dispatchEvent(new f.window.Event('focus'));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(checks.length, 1, 'Returning during an active session must not run a new adapter query');
+  ipv6Ready = true;
+  f.window.cmpFixture.emit({ type: 'done', message: 'Session finished' });
+  await until(() => checks.length === 2 && !el('networkProperties').disabled,
+    'Finishing active work did not refresh the returned adapter');
+  assert.match(el('networkStatus').textContent, /IPv6 ready.*Automatic: IPv6/);
+  f.window.dispatchEvent(new f.window.Event('focus'));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(checks.length, 2, 'Finishing work must consume the pending adapter return');
+  el('networkProperties').click();
+  await until(() => opens.length === 2 && !el('networkProperties').disabled, 'Second settings open did not finish');
+  radio(f, 'ofw', consoles[0].host).click();
+  await until(() => checks.length === 3 && !el('networkProperties').disabled, 'New console did not refresh its own adapter');
+  f.window.dispatchEvent(new f.window.Event('focus'));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(checks.length, 3, 'Returning must not recheck an earlier console');
+  assert.equal(el('transferConsoleHost').value, consoles[0].host);
+  assert.equal(el('networkInstructions').textContent, '');
+  assert.deepEqual(f.errors, []);
+});
+
+test('returning during a network check refreshes after that check without another focus', async t => {
+  const checks = [];
+  let completeCheck;
+  const adapter = { interfaceAlias: 'Ethernet', interfaceIndex: 12, profile: 'Private', ipv6Enabled: false, linkLocalAddress: '' };
+  const ready = { ...adapter, ipv6Enabled: true, linkLocalAddress: 'fe80::12' };
+  const f = await app(t, {}, {
+    firewallAvailable: true,
+    getNetworkStatus: host => {
+      checks.push(host);
+      if (checks.length === 2) return new Promise(resolve => { completeCheck = resolve; });
+      return checks.length > 2 ? ready : adapter;
+    },
+    openAdapterProperties: async () => ({ opened: 'connections', interfaceAlias: adapter.interfaceAlias }),
+  });
+  const el = id => f.document.getElementById(id);
+  await f.find(); radio(f, 'ofw', consoles[1].host).click();
+  await until(() => !el('networkProperties').disabled, 'Adapter controls did not become ready');
+  el('networkProperties').click();
+  await until(() => !el('networkProperties').disabled, 'Opening settings did not finish');
+  el('networkRefresh').click();
+  f.window.dispatchEvent(new f.window.Event('focus'));
+  assert.equal(checks.length, 2, 'Returning must wait for the pending network check');
+  completeCheck(adapter);
+  await until(() => checks.length === 3 && !el('networkProperties').disabled,
+    'Finishing a network check did not refresh the returned adapter');
+  assert.match(el('networkStatus').textContent, /IPv6 ready.*Automatic: IPv6/);
+  assert.deepEqual(checks, [consoles[1].host, consoles[1].host, consoles[1].host]);
+  f.window.dispatchEvent(new f.window.Event('focus'));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(checks.length, 3, 'The completed adapter return must not trigger another check');
+  assert.deepEqual(f.errors, []);
+});
+
+test('network mutations wait for a pending Windows firewall approval', async t => {
+  let finishFirewall;
+  const changes = [];
+  const adapter = { interfaceAlias: 'Ethernet', interfaceIndex: 12, profile: 'Public', ipv6Enabled: false, linkLocalAddress: '' };
+  const f = await app(t, {}, {
+    firewallAvailable: true, getNetworkStatus: async () => ({ ...adapter }),
+    setNetworkProfile: async (...args) => { changes.push(args); return adapter; },
+    openAdapterProperties: async (...args) => { changes.push(args); return { opened: 'connections', interfaceAlias: adapter.interfaceAlias }; },
+    runFirewallHelper: () => new Promise(resolve => { finishFirewall = resolve; }),
+  });
+  const el = id => f.document.getElementById(id);
+  await f.find(); radio(f, 'ofw', consoles[1].host).click();
+  await until(() => !el('networkProfile').disabled, 'Profile control was not ready');
+  el('firewallHelperBtn').click();
+  await until(() => finishFirewall, 'Firewall approval did not start');
+  assert.equal(el('networkProfile').disabled, true);
+  assert.equal(el('networkProperties').disabled, true);
+  el('networkProfile').dispatchEvent(new f.window.MouseEvent('click', { bubbles: true }));
+  el('networkProperties').dispatchEvent(new f.window.MouseEvent('click', { bubbles: true }));
+  assert.deepEqual(changes, []);
+  finishFirewall();
+  await until(() => !el('networkProfile').disabled && !el('networkProperties').disabled, 'Firewall completion left network controls locked');
   assert.deepEqual(f.errors, []);
 });
 
@@ -469,8 +787,7 @@ test('per-console pairing details ignore stale results and refresh after pairing
 test('a cold lowercase discovery preserves its profile and armed session through an uppercase rescan', async t => {
   const f = await app(t);
   const { document, window } = f;
-  document.getElementById('preferIpv6').checked = false;
-  f.setDiscover(async () => [{ ...consoles[0], type: ' ps5 ' }, { ...consoles[1], hostId: 'aabbccddeeff' }]);
+    f.setDiscover(async () => [{ ...consoles[0], type: ' ps5 ' }, { ...consoles[1], hostId: 'aabbccddeeff' }]);
   await f.find(); radio(f, 'ofw', consoles[1].host).click(); radio(f, 'jb', consoles[0].host).click();
   const selected = document.getElementById('consoleSelect').selectedOptions[0];
   const output = document.getElementById('output').value;

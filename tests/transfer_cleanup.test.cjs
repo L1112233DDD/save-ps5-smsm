@@ -57,27 +57,59 @@ function fixture(t, pendingHelper = false, network) {
   return { context, root, options, children, releases, helpers, resolveHelper, handlers, revealedFiles };
 }
 
-test('the Windows enable action accepts the app page and excludes overlapping transfers', async t => {
+test('Windows adapter settings accept the app page and exclude overlapping transfers', async t => {
   const { pathToFileURL } = require('node:url');
-  let rejectEnable;
-  const network = { enableIpv6: () => new Promise((_resolve, reject) => { rejectEnable = reject; }) };
+  let rejectProperties;
+  const network = { openAdapterProperties: () => new Promise((_resolve, reject) => { rejectProperties = reject; }) };
   const f = fixture(t, false, network);
   const frame = { url: pathToFileURL(path.join(path.dirname(mainPath), 'index.html')).href + '?language=en' };
   const sender = { mainFrame: frame, isDestroyed: () => false, send() {} };
   f.context.appWindow = { isDestroyed: () => false, webContents: sender };
   vm.runInContext('window = appWindow', f.context);
-  const enable = f.handlers.get('windows:enable-ipv6');
-  await assert.rejects(enable({ sender, senderFrame: { ...frame } }, '192.0.2.40', 7), /GarlicTransfer window/);
+  const openProperties = f.handlers.get('windows:adapter-properties');
+  await assert.rejects(openProperties({ sender, senderFrame: { ...frame } }, '192.0.2.40', 7), /GarlicTransfer window/);
   const event = { sender, senderFrame: frame };
-  const pending = enable(event, '192.0.2.40', 7);
+  const pending = openProperties(event, '192.0.2.40', 7);
   for (const start of ['startUpload', 'startPairing', 'startDownload']) {
-    assert.throws(() => f.context[start](f.options), /IPv6 change/);
+    assert.throws(() => f.context[start](f.options), /network settings change/);
   }
-  await assert.rejects(enable(event, '192.0.2.40', 7), /IPv6 change/);
-  rejectEnable(new Error('Canceled'));
+  await assert.rejects(openProperties(event, '192.0.2.40', 7), /network settings change/);
+  rejectProperties(new Error('Canceled'));
   await assert.rejects(pending, /Canceled/);
   f.context.startDownload(f.options);
-  await assert.rejects(enable(event, '192.0.2.40', 7), /Finish the active transfer/);
+  await assert.rejects(openProperties(event, '192.0.2.40', 7), /Finish the active transfer/);
+  f.context.stopActive();
+});
+
+test('network profile changes share the adapter settings lock and release it after cancellation', async t => {
+  const { pathToFileURL } = require('node:url');
+  let rejectProfile;
+  const requests = [];
+  const f = fixture(t, false, {
+    setNetworkProfile: (...args) => {
+      requests.push(args);
+      return new Promise((_resolve, reject) => { rejectProfile = reject; });
+    },
+    openAdapterProperties: () => assert.fail('Overlapping adapter settings must not open'),
+  });
+  const frame = { url: pathToFileURL(mainPath.replace(/main\.cjs$/, 'index.html')).href };
+  const sender = { mainFrame: frame, isDestroyed: () => false, send() {} };
+  f.context.appWindow = { isDestroyed: () => false, webContents: sender };
+  vm.runInContext('window = appWindow', f.context);
+  const event = { sender, senderFrame: frame };
+  const setProfile = f.handlers.get('windows:set-network-profile');
+  await assert.rejects(setProfile({ sender, senderFrame: { ...frame } }, '192.0.2.40', 7, 'Private'), /GarlicTransfer window/);
+  const pending = setProfile(event, '192.0.2.40', 7, 'Private');
+  assert.deepEqual(requests, [['192.0.2.40', 7, 'Private']]);
+  await assert.rejects(f.handlers.get('windows:adapter-properties')(event, '192.0.2.40', 7), /network settings change/);
+  await assert.rejects(setProfile(event, '192.0.2.40', 7, 'Public'), /network settings change/);
+  for (const start of ['startUpload', 'startPairing', 'startDownload']) {
+    assert.throws(() => f.context[start](f.options), /network settings change/);
+  }
+  rejectProfile(new Error('Approval canceled'));
+  await assert.rejects(pending, /Approval canceled/);
+  f.context.startDownload(f.options);
+  await assert.rejects(setProfile(event, '192.0.2.40', 7, 'Public'), /Finish the active transfer/);
   f.context.stopActive();
 });
 
