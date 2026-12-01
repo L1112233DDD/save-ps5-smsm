@@ -682,6 +682,7 @@ async function runSaveJob(options) {
         emit('job', { jobId, operation });
         let logCount = 0;
         let previousStatus = '';
+        let previousQueuePosition = 0;
         while (true) {
           checkCanceled(remoteSignal);
           const response = await apiResponse(`${apiOrigin(serverUrl)}/api/v1/jobs/${jobId}`, {
@@ -692,8 +693,14 @@ async function runSaveJob(options) {
             if (entry.msg) emit('log', { message: entry.msg });
           }
           logCount = (job.logs || []).length;
-          if (job.status !== previousStatus) {
-            emit('status', { message: `${operation}: ${job.status}` });
+          const queueChanged = job.status === 'queued' && job.queue_position > 0 && job.queue_position !== previousQueuePosition;
+          if (job.status !== previousStatus || queueChanged) {
+            if (queueChanged) {
+              previousQueuePosition = job.queue_position;
+              emit('status', { message: `${operation}: queued at position ${job.queue_position} of ${job.queue_total}` });
+            } else {
+              emit('status', { message: `${operation}: ${job.status}` });
+            }
             previousStatus = job.status;
           }
           if (job.status === 'failed') throw new Error(job.error || `${operation} failed`);

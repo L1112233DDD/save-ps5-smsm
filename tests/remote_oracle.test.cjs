@@ -60,7 +60,9 @@ test('remote oracle emits each worker log once across status polls', async t => 
         statusPolls++;
         const done = statusPolls > 1;
         response.end(JSON.stringify({
-          status: done ? 'done' : 'running',
+          status: done ? 'done' : 'queued',
+          queue_position: done ? 0 : 3,
+          queue_total: done ? 0 : 9,
           logs: done
             ? [{ msg: 'Deriving PPR with GarlicSaves' }, { msg: 'PPR derivation complete' }]
             : [{ msg: 'Deriving PPR with GarlicSaves' }],
@@ -87,4 +89,5 @@ test('remote oracle emits each worker log once across status polls', async t => 
   });
   assert.equal(logs.filter(message => message.includes('Deriving PPR with GarlicSaves')).length, 1, logs.join('\n'));
   assert.equal(logs.filter(message => message.includes('PPR derivation complete')).length, 1, logs.join('\n'));
+  assert.equal(logs.filter(message => message.includes('Queue position 3 of 9')).length, 1, logs.join('\n'));
 });
