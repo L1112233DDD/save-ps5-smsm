@@ -32,15 +32,18 @@ async function submitDerivation(serverUrl, workerKey, clientValue, serverValue, 
 
 async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, proxyUrl) {
   const deadline = Date.now() + 600000;
+  let logCount = 0;
   while (Date.now() < deadline) {
     const response = await fetchRemote(`${apiBase(serverUrl)}/api/v1/jobs/${jobId}`, {
       headers: { 'X-Worker-Key': workerKey, 'X-Job-Token': jobToken },
     }, proxyUrl);
     const data = await responseJson(response);
     if (!response.ok) throw new Error(data.error || 'Could not read the derivation job');
-    for (const entry of data.logs || []) {
+    const jobLogs = data.logs || [];
+    for (const entry of jobLogs.slice(logCount)) {
       if (entry.msg) onLog(`[worker] ${entry.msg}`);
     }
+    logCount = jobLogs.length;
     if (data.status === 'done') break;
     if (data.status === 'failed') throw new Error(data.error || 'The volunteer worker failed');
     await new Promise((resolve) => setTimeout(resolve, 1000));
