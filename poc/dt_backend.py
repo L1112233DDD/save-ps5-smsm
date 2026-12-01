@@ -11,8 +11,8 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from poc.dt_layout import metadata_file, profile_root, manifest_paths, root_manifest, existing_payload
-from poc.dt_download import DtChannel, discovery_versions, download_entry, download_metadata, launch_console
+from poc.dt_layout import metadata_file, profile_root, manifest_paths, root_manifest, existing_payload, user_registry_file
+from poc.dt_download import ACCOUNT_REGISTRY, DtChannel, discovery_versions, download_entry, download_metadata, launch_console, read_user_registry
 from poc.dt_metadata import optional_save_identity
 from poc.dt_ppr_power import CAPTURED_BODY
 
@@ -24,6 +24,37 @@ LEGACY_BODY_HOST_ID = CAPTURED_BODY[32:38].hex().upper()
 
 def emit(kind, **values):
     print(json.dumps({"type": kind, **values}), flush=True)
+
+
+def registry_text(value):
+    text = value.rstrip(b"\0")
+    return bool(text) and all(0x20 <= byte < 0x7F for byte in text)
+
+
+def save_user_registry(data, output, user_ids=None):
+    if user_ids is None:
+        with closing(sqlite3.connect(metadata_file(output))) as db:
+            user_ids = [row[0] for row in db.execute("SELECT user_id FROM user_info_tbl ORDER BY user_id")]
+    values = {}
+    problem = None
+    data.sock.settimeout(15)
+    try:
+        for user_id in user_ids:
+            for key, value_type, size in ACCOUNT_REGISTRY:
+                value = read_user_registry(data, user_id, key, value_type, size)
+                if value is not None and registry_text(value):
+                    values.setdefault(f"{user_id:08x}", {})[f"{key:#x}"] = value.hex()
+    except Exception as exc:
+        problem = type(exc).__name__
+    finally:
+        data.sock.settimeout(310)
+    path = user_registry_file(output)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(values, indent=2) + "\n")
+    for key, _, _ in ACCOUNT_REGISTRY:
+        found = sum(f"{key:#x}" in keys for keys in values.values())
+        emit("log", message=f"Account registry value {key:#x}: the PS5 gave it for {found} of {len(user_ids)} users"
+                            + (f" ({problem})" if problem else ""))
 
 
 def entry_kind(path, target_type):
@@ -310,6 +341,8 @@ def download(options):
                     "SELECT user_id, user_name, login_id, online_id FROM user_info_tbl ORDER BY user_name"
                 )
             ]
+            user_ids = [row[0] for row in db.execute("SELECT user_id FROM user_info_tbl ORDER BY user_id")]
+        save_user_registry(data, output, user_ids)
         downloaded_ids = index_downloaded_manifests(output)
         entries = []
         for entry_id, path, size, target_type in rows:

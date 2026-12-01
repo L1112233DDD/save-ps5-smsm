@@ -450,6 +450,7 @@ function startUpload(options) {
       DT_METADATA: path.resolve(options.metadata),
       DT_ASSETS: path.resolve(options.assets),
       DT_MANIFEST: path.resolve(options.uploadManifest),
+      DT_USER_REGISTRY: metadataPath(path.resolve(options.output), 'user-registry.json'),
       DT_UPLOAD_KIND: options.uploadKind || 'save',
       DT_LOG: metadataPath(path.resolve(options.output), 'dt-source.log'),
       DT_PAIRING_PREFIX: prefixPath,
