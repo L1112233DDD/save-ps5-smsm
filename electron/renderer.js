@@ -9,10 +9,10 @@ for (const id of [
   'uiLayout', 'uiLanguage', 'proxyUrl', 'proxyTestBtn', 'proxyTestStatus', 'oracleHost', 'interface', 'hardware', 'output', 'metadata', 'assets',
   'useRemoteOracle', 'serverUrl', 'workerKey', 'workerKeyRevision', 'installationId', 'authorizedUser', 'authorizeDeviceBtn', 'deviceAuthStatus', 'deviceAuthFallback', 'deviceAuthUrl', 'deviceAuthCopyBtn', 'deviceAuthCode', 'settingsSave', 'settingsStatus', 'appVersion', 'updateCheckBtn', 'updateOpenBtn', 'updateStatus',
   'firewallHelperBtn', 'firewallStatus',
-  'consoleNetwork', 'networkStatus', 'networkRefresh', 'networkEnable', 'rememberPairing', 'rememberPairingStatus',
+  'consoleNetwork', 'networkStatus', 'networkProfile', 'networkRefresh', 'networkProperties', 'networkInstructions', 'rememberPairing', 'rememberPairingStatus',
   'addExternalFolderBtn', 'externalUploadControls', 'addExternalSaveBtn', 'addExternalZipBtn', 'exportZipBtn', 'externalTitleId', 'userSelect', 'userSelectLabel', 'uploadSaveSelect', 'uploadSaveSelectLabel', 'confirmUploadBtn', 'sourcePort', 'dataPort', 'discoveryPort', 'uploadDisplayName',
   'downloadBtn', 'downloadSelectedBtn', 'uploadBtn', 'finishBtn', 'cancelBtn', 'powerBtn', 'status', 'entries', 'appEntries', 'profileEntries', 'mediaEntries', 'otherEntries', 'log', 'saveSearch',
-  'consoleSelect', 'consoleLocatorRows', 'jbFirmwareLimit', 'transferConsoleHost', 'transferConsoleLabel', 'discoverBtn', 'manualHost', 'manualConnectBtn', 'pairBtn', 'pairingState', 'preferIpv6', 'selectAllEntries', 'entryCount', 'powerModal',
+  'consoleSelect', 'consoleLocatorRows', 'jbFirmwareLimit', 'transferConsoleHost', 'transferConsoleLabel', 'discoverBtn', 'manualHost', 'manualConnectBtn', 'pairBtn', 'pairingState', 'selectAllEntries', 'entryCount', 'powerModal',
   'pairingModal', 'pairingCancelBtn', 'uploadModal', 'uploadModalCloseBtn', 'authorizationModal', 'authorizationNowBtn', 'authorizationCancelBtn', 'authorizationDescription', 'authorizationFallback', 'authorizationUrl', 'authorizationCopyBtn', 'authorizationCode',
   'browseLocalBtn', 'localBrowser', 'localEntries', 'importModal', 'importWarning', 'confirmImportBtn', 'cancelImportBtn',
 ]) controls[id] = byId(id);
@@ -24,8 +24,11 @@ let firewallPending = false;
 let networkHost = '';
 let networkRequest = 0;
 let networkChecking = false;
-let networkEnabling = false;
+let networkChanging = false;
 let networkAdapter = null;
+let networkSettingsHost = '';
+let networkPropertiesPending = false;
+let networkReturnPending = false;
 let pairingPreferencePending = false;
 let openingDownloadFolder = false;
 let consoleScanVersion = 0;
@@ -59,7 +62,7 @@ let browseSessionActive = false;
 let browseSessionVersion = 0;
 let finishConfirmationPending = false;
 let profileRoot = null;
-// Function Theme Actions
+// Function = Theme Actions
 window.GarlicUiActions = window.UiActions.create({ onError: error => status(error.message) });
 const selectedEntryIds = new Set();
 const downloadedEntryIds = new Set();
@@ -91,7 +94,7 @@ async function refreshCmpFiles() {
   } catch (error) { appendLog(`[CMP] Could not load local filenames: ${error.message}`); }
 }
 
-// Function Upload Tree
+// Function = Upload Tree
 const uploadTree = window.SaveTreeBridge.upload({
   layout: cmpLayout, select: controls.uploadSaveSelect, title: controls.externalTitleId,
   summary: byId('cmpUploadSummary'), getEntries: () => availableEntries,
@@ -112,7 +115,7 @@ function updateCmpConnection() {
   renderConsoleLocator();
 }
 
-// Function Skin Layout.
+// Function = Skin Layout
 const skinAppearance = window.SkinAppearance.create(document, window.saveTransfer, (enabled) => {
   if (!cmpLayout.applyLayout(enabled)) return;
   if (!enabled) renderClassicSaveEntries();
@@ -132,7 +135,7 @@ byId('cmpCryptoNav').addEventListener('click', () => {
 controls.externalTitleId.addEventListener('input', renderCmpUpload);
 
 
-// Function Confirmation
+// Function = Confirmation
 async function confirmAction(message) {
   if (typeof window.saveTransfer.confirm !== 'function') {
     status(uiText('Confirmation is unavailable. Restart GarlicTransfer and try again.'));
@@ -174,11 +177,11 @@ function options() {
     dataPort: Number(controls.dataPort.value || 1005),
     discoveryPort: Number(controls.discoveryPort.value || 1006),
     uploadDisplayName: controls.uploadDisplayName.value.trim() || 'GarlicTransfer',
-    preferIpv6: controls.preferIpv6.checked,
+    preferIpv6: 'auto',
     rememberPairing: controls.rememberPairing.checked,
     jbFirmwareLimit: controls.jbFirmwareLimit ? controls.jbFirmwareLimit.value.trim() : consoleInfo.DEFAULT_JB_FIRMWARE,
-    skipLaunch: dataTransferArmedHost === clientHost && !controls.preferIpv6.checked,
-    skipPower: dataTransferArmedHost === clientHost && !controls.preferIpv6.checked,
+    skipLaunch: dataTransferArmedHost === clientHost,
+    skipPower: dataTransferArmedHost === clientHost,
   };
 }
 
@@ -186,24 +189,24 @@ function formatFirmware(value) {
   return consoleInfo.formatFirmware(value);
 }
 
-// Function Selected Console
+// Function = Selected Console
 function selectedConsoleInfo() {
   const option = controls.consoleSelect.selectedOptions[0];
   return consoleInfo.normalizeConsole({ host: option?.value, hostId: option?.dataset.hostId,
     profileId: option?.dataset.profileId, firmware: option?.dataset.firmware, type: 'PS5' });
 }
 
-// Function Console Identity
+// Function = Console Identity
 function consoleIdentity(console) {
   return console?.hostId || console?.host || '';
 }
 
-// Function Firmware Identity
+// Function = Firmware Identity
 function consoleFirmware(console) {
   return String(console?.firmware ?? '').toUpperCase();
 }
 
-// Function Session Reset
+// Function = Session Reset
 function resetConsoleSession(console) {
   dataTransferArmedHost = null;
   const pending = consoleInfo.normalizeConsole({ ...pendingUploadOptions,
@@ -214,24 +217,24 @@ function resetConsoleSession(console) {
   }
 }
 
-// Function Selected Pairing
+// Function = Selected Pairing
 function selectedLocatorConsole() {
   const current = selectedConsoleInfo();
   return locatedConsoles.find(console => console.host === current?.host
     && consoleIdentity(console) === consoleIdentity(current) && String(console.firmware || '') === String(current.firmware || ''));
 }
 
-// Function Console Lock
+// Function = Console Lock
 function consoleSelectionLocked() {
   return transferStartLocked() || Boolean(activeTransfer) || browseSessionActive;
 }
 
-// Function Transfer Lock
+// Function = Transfer Lock
 function transferStartLocked() {
-  return accountClosing || networkEnabling;
+  return accountClosing || networkChanging;
 }
 
-// Function Console List
+// Function = Console List
 function renderConsoleLocator() {
   const limit = consoleInfo.normalizeFirmwareLimit(controls.jbFirmwareLimit?.value ?? consoleInfo.DEFAULT_JB_FIRMWARE);
   if (selectedJbConsole && limit
@@ -252,74 +255,167 @@ function renderConsoleLocator() {
   updateConsoleLocatorBusy();
 }
 
-// Function Network Selection
+// Function = Network Message
+function networkMessage(message) {
+  controls.networkProfile.hidden = true;
+  controls.networkProfile.textContent = '';
+  controls.networkStatus.replaceChildren(document.createTextNode(message), controls.networkProfile);
+  controls.networkStatus.removeAttribute('title');
+}
+
+// Function = Network Selection
 function selectNetworkHost(host) {
   if (!window.saveTransfer.firewallAvailable || host === networkHost) return;
   networkHost = host;
   networkAdapter = null;
+  networkSettingsHost = '';
+  networkReturnPending = false;
+  controls.networkInstructions.textContent = '';
+  controls.networkProperties.title = uiText('Open Windows Network Connections, then choose your adapter\'s Properties.');
   networkRequest++;
   networkChecking = false;
-  controls.networkStatus.textContent = '';
-  controls.networkStatus.removeAttribute('title');
+  networkMessage('');
   if (host) void checkConsoleNetwork();
 }
 
-// Function Transfer Interface
+// Function = Transfer Interface
 function transferInterface(host) {
   const configured = controls.interface.value.trim();
   if (networkAdapter && host === networkHost && (!configured || configured === 'wlp4s0')) return String(networkAdapter.interfaceIndex);
   return configured;
 }
 
-// Function Network Buttons
+// Function = Network Buttons
 function updateNetworkButtons() {
-  controls.networkRefresh.disabled = !networkHost || networkChecking || networkEnabling || accountClosing;
-  controls.networkEnable.hidden = networkAdapter?.ipv6Enabled !== false;
-  controls.networkEnable.disabled = controls.networkEnable.hidden || controls.networkRefresh.disabled
-    || consoleSelectionLocked() || discoveryPending || manualConnectionPending;
+  const mutable = networkAdapter && ['Public', 'Private'].includes(networkAdapter.profile);
+  const locked = consoleSelectionLocked() || discoveryPending || manualConnectionPending || firewallPending;
+  controls.networkRefresh.disabled = !networkHost || networkChecking || networkChanging || accountClosing;
+  controls.networkProperties.hidden = !networkHost;
+  controls.networkProperties.disabled = !networkHost || networkChecking || networkChanging || locked
+    || typeof window.saveTransfer.openAdapterProperties !== 'function';
+  controls.networkProfile.disabled = !mutable || typeof window.saveTransfer.setNetworkProfile !== 'function'
+    || controls.networkRefresh.disabled || locked;
+  refreshReturnedAdapter();
 }
 
-// Function Network Status
-async function checkConsoleNetwork(enable = false) {
-  if (!networkHost || (enable && controls.networkEnable.disabled)) return;
-  const request = ++networkRequest;
-  const interfaceIndex = networkAdapter?.interfaceIndex;
+// Function = Network Display
+function displayNetworkStatus(adapter) {
+  const profile = adapter.profile === 'DomainAuthenticated' ? uiText('Domain') : uiText(adapter.profile || 'Unknown');
+  const ipv6 = adapter.ipv6BindingAvailable === false ? uiText('IPv6 unavailable; check Windows adapter settings or repair Windows networking')
+      : adapter.ipv6SystemDisabled ? uiText('IPv6 disabled in Windows; the adapter checkbox alone cannot restore it')
+        : adapter.ipv6Enabled === false ? uiText('IPv6 off')
+          : adapter.linkLocalAddress ? uiText('IPv6 ready') : uiText('IPv6 enabled, no link-local address');
+  const target = adapter.profile === 'Public' ? 'Private' : 'Public';
+  controls.networkProfile.textContent = profile;
+  controls.networkProfile.hidden = false;
+  controls.networkProfile.title = ['Public', 'Private'].includes(adapter.profile)
+    ? uiText`Change this Windows network to ${target}` : uiText('This network profile is managed by Windows.');
+  controls.networkProfile.setAttribute('aria-label', ['Public', 'Private'].includes(adapter.profile)
+    ? uiText`Current network profile: ${profile}. Change to ${target}.` : profile);
+  const channel = adapter.ipv6Enabled && adapter.ipv6BindingAvailable !== false && !adapter.ipv6SystemDisabled
+    && adapter.linkLocalAddress ? uiText('Automatic: IPv6') : uiText('Automatic: IPv4');
+  controls.networkStatus.replaceChildren(document.createTextNode(`${adapter.interfaceAlias} · `),
+    controls.networkProfile, document.createTextNode(` · ${ipv6} · ${channel}`));
+  if (adapter.linkLocalAddress) controls.networkStatus.title = adapter.linkLocalAddress;
+  controls.networkProperties.title = uiText`Open Windows Network Connections, then right-click ${adapter.interfaceAlias} and choose Properties.`;
+}
+
+// Function = Network Status
+async function checkConsoleNetwork(profile = '') {
+  const changing = Boolean(profile);
+  if (!networkHost || (profile && controls.networkProfile.disabled)) return;
+  const restoreFocus = Boolean(profile) && document.activeElement === controls.networkProfile;
+  const request = ++networkRequest, host = networkHost;
+  const adapterBefore = networkAdapter, interfaceIndex = adapterBefore?.interfaceIndex;
   networkChecking = true;
-  if (enable) {
-    networkEnabling = true;
+  if (changing) {
+    networkChanging = true;
     busy(Boolean(activeTransfer), { keepDialogs: true });
   }
-  networkAdapter = null;
   updateNetworkButtons();
-  controls.networkStatus.textContent = enable ? uiText('Enabling IPv6…') : uiText('Checking network…');
-  controls.networkStatus.removeAttribute('title');
   try {
-    const adapter = enable ? await window.saveTransfer.enableIpv6(networkHost, interfaceIndex)
-      : await window.saveTransfer.getNetworkStatus(networkHost);
+    if (profile) {
+      const explanation = profile === 'Private'
+        ? uiText('Private allows network discovery and sharing on this network.')
+        : uiText('Public limits network discovery and sharing on this network.');
+      if (!await confirmAction(uiText`Change Windows network ${adapterBefore.interfaceAlias} from ${adapterBefore.profile} to ${profile}? ${explanation} Windows will ask for administrator approval.`)
+        || request !== networkRequest || networkHost !== host || accountClosing) return;
+    }
+    networkAdapter = null;
+    networkMessage(profile ? uiText('Changing network profile…') : uiText('Checking network…'));
+    updateNetworkButtons();
+    const adapter = profile ? await window.saveTransfer.setNetworkProfile(host, interfaceIndex, profile)
+      : await window.saveTransfer.getNetworkStatus(host);
     if (request !== networkRequest) return;
     networkAdapter = adapter;
-    const profile = adapter.profile === 'DomainAuthenticated' ? uiText('Domain') : uiText(adapter.profile || 'Unknown');
-    const ipv6 = adapter.ipv6Enabled === false ? uiText('IPv6 off')
-      : adapter.linkLocalAddress ? uiText('IPv6 ready') : uiText('IPv6 enabled, no link-local address');
-    controls.networkStatus.textContent = [adapter.interfaceAlias, profile, ipv6].join(' · ');
-    if (adapter.linkLocalAddress) controls.networkStatus.title = adapter.linkLocalAddress;
-    controls.networkEnable.textContent = uiText`Enable IPv6 on ${adapter.interfaceAlias}`;
+    displayNetworkStatus(adapter);
   } catch (error) {
-    if (request === networkRequest) controls.networkStatus.textContent = enable
-      ? uiText`Could not enable IPv6: ${error.message}` : uiText`Could not check network: ${error.message}`;
+    if (request === networkRequest) networkMessage(profile ? uiText`Could not change network profile: ${error.message}`
+      : uiText`Could not check network: ${error.message}`);
   } finally {
     if (request === networkRequest) networkChecking = false;
-    if (enable) {
-      networkEnabling = false;
+    if (changing) {
+      networkChanging = false;
       busy(Boolean(activeTransfer), { keepDialogs: true });
     }
     updateNetworkButtons();
+    if (restoreFocus && !controls.networkProfile.disabled && !controls.networkProfile.closest('[hidden]')) {
+      controls.networkProfile.focus({ preventScroll: true });
+    }
   }
 }
 controls.networkRefresh.addEventListener('click', () => { if (!controls.networkRefresh.disabled) void checkConsoleNetwork(); });
-controls.networkEnable.addEventListener('click', () => void checkConsoleNetwork(true));
+// Function = Adapter Settings
+async function openAdapterSettings() {
+  if (controls.networkProperties.disabled) return;
+  const host = networkHost, request = ++networkRequest;
+  networkSettingsHost = host;
+  networkReturnPending = false;
+  networkPropertiesPending = true;
+  networkChanging = true;
+  busy(Boolean(activeTransfer), { keepDialogs: true });
+  updateNetworkButtons();
+  try {
+    const result = await window.saveTransfer.openAdapterProperties(host, networkAdapter?.interfaceIndex);
+    if (request !== networkRequest || host !== networkHost || accountClosing) return;
+    networkSettingsHost = host;
+    const name = result.interfaceAlias || networkAdapter?.interfaceAlias;
+    controls.networkInstructions.textContent = result.opened === 'properties'
+      ? uiText('In Windows, check Internet Protocol Version 6 (TCP/IPv6), click OK, then return to GarlicTransfer.')
+      : name ? uiText`In Windows Network Connections, right-click ${name} and choose Properties. Check Internet Protocol Version 6 (TCP/IPv6), click OK, then return to GarlicTransfer.`
+        : uiText('In Windows Network Connections, right-click the adapter used for your PS5 and choose Properties. Check Internet Protocol Version 6 (TCP/IPv6), click OK, then return to GarlicTransfer.');
+  } catch (error) {
+    if (request === networkRequest) {
+      networkSettingsHost = '';
+      networkReturnPending = false;
+      controls.networkInstructions.textContent = uiText`Could not open Windows adapter settings: ${error.message}`;
+    }
+  } finally {
+    networkPropertiesPending = false;
+    networkChanging = false;
+    busy(Boolean(activeTransfer), { keepDialogs: true });
+    updateNetworkButtons();
+  }
+}
+controls.networkProperties.addEventListener('click', () => void openAdapterSettings());
+// Function = Adapter Return
+function refreshReturnedAdapter() {
+  if (!networkReturnPending || !networkSettingsHost || networkSettingsHost !== networkHost || networkPropertiesPending || networkChecking
+    || consoleSelectionLocked() || discoveryPending || manualConnectionPending || firewallPending) return;
+  networkReturnPending = false;
+  networkSettingsHost = '';
+  void checkConsoleNetwork();
+}
+window.addEventListener('focus', () => {
+  if (!networkSettingsHost || networkSettingsHost !== networkHost) return;
+  networkReturnPending = true;
+  refreshReturnedAdapter();
+});
+controls.networkProfile.addEventListener('click', () => {
+  if (!controls.networkProfile.disabled) void checkConsoleNetwork(networkAdapter.profile === 'Public' ? 'Private' : 'Public');
+});
 
-// Function Locator Controls
+// Function = Locator Controls
 function updateConsoleLocatorBusy() {
   consoleLocator?.setBusy(consoleSelectionLocked() || discoveryPending || manualConnectionPending);
   updateNetworkButtons();
@@ -329,20 +425,20 @@ function updateConsoleLocatorBusy() {
   controls.confirmUploadBtn.disabled = locked;
 }
 
-// Function Locator Status
+// Function = Locator Status
 function consoleLocatorStatus(message) {
   if (byId('consoleLocatorStatus')) byId('consoleLocatorStatus').textContent = message;
   status(uiText(message));
 }
 
-// Function Console Direction
+// Function = Console Direction
 function updateConsoleDirection() {
   const label = currentPage === 'download' ? uiText('Source PS5') : currentPage === 'upload' ? uiText('Receiving PS5') : uiText('Source/Receiving PS5');
   if (controls.transferConsoleLabel) controls.transferConsoleLabel.textContent = label;
   if (byId('cmpTargetLabel')) byId('cmpTargetLabel').textContent = label;
 }
 
-// Function Console Option
+// Function = Console Option
 function makeConsoleOption(console) {
   const option = document.createElement('option');
   option.value = console.host;
@@ -353,7 +449,7 @@ function makeConsoleOption(console) {
   return option;
 }
 
-// Function Transfer Console
+// Function = Transfer Console
 function selectTransferConsole(console) {
   if (consoleSelectionLocked()) return;
   if (console.type !== 'PS5') return;
@@ -377,7 +473,7 @@ function selectTransferConsole(console) {
   else { refreshPairingStatus(); updateSidebarConsole(); updateCmpConnection(); }
 }
 
-// Function Console Discovery
+// Function = Console Discovery
 function showLocatedConsoles(consoles) {
   const selected = controls.consoleSelect.selectedOptions[0]?.cloneNode(true);
   const previous = selectedConsoleInfo();
@@ -416,7 +512,7 @@ function showLocatedConsoles(consoles) {
     .filter(Boolean).join(' ');
 }
 
-// Function Locator Pairing
+// Function = Locator Pairing
 async function refreshLocatorPairing() {
   const version = ++locatorPairingVersion;
   const snapshot = locatedConsoles;
@@ -448,7 +544,7 @@ async function refreshLocatorPairing() {
   if (selectedLocatorConsole()) refreshPairingStatus();
 }
 
-// Function Console Roles
+// Function = Console Roles
 consoleLocator = controls.consoleLocatorRows && window.ConsoleLocator?.create(document, controls.consoleLocatorRows, {
   isBusy: consoleSelectionLocked,
   onSelect: (role, console) => {
@@ -529,7 +625,7 @@ async function refreshPairingStatus() {
   }
 }
 
-// Function Pairing State
+// Function = Pairing State
 function showPairingState(state) {
   controls.pairingState.classList.toggle('paired', state === 'paired');
   controls.pairingState.textContent = state === 'paired' ? uiText('Paired!')
@@ -562,7 +658,7 @@ function updateSelection() {
   cmpLayout.syncSelection();
 }
 
-// Function App Closing
+// Function = App Closing
 function setAccountClosing(value) {
   accountClosing = Boolean(value);
   busy(Boolean(activeTransfer), { keepDialogs: true });
@@ -596,7 +692,7 @@ function busy(value, { keepDialogs = false } = {}) {
   controls.settingsSave.disabled = accountClosing || deviceAuthorizationPending;
   controls.proxyTestBtn.disabled = accountClosing || proxyTestPending;
   controls.rememberPairing.disabled = accountClosing || pairingPreferencePending;
-  controls.firewallHelperBtn.disabled = accountClosing || firewallPending;
+  controls.firewallHelperBtn.disabled = accountClosing || firewallPending || networkChanging;
   for (const button of document.querySelectorAll('[data-action="output"], [data-action="metadata"], [data-action="assets"]')) button.disabled = accountClosing;
   if (!value && !keepDialogs) {
     hidePowerModal();
@@ -655,7 +751,7 @@ function resetUploadUI() {
   controls.uploadSaveSelectLabel.hidden = true;
 }
 
-// Function Upload Release
+// Function = Upload Release
 function releasePcUpload(stageId = localPcUploadId) {
   if (stageId === localPcUploadId) localPcUploadId = null;
   if (!stageId) return;
@@ -863,12 +959,12 @@ function renderEntryTable(container, entries, emptyText) {
   }
 }
 
-// Function Classic Save List
+// Function = Classic Save List
 function renderClassicSaveEntries() {
   renderEntryTable(controls.entries, saveEntriesMatchingSearch(), 'No save entries match your search.');
 }
 
-// Function Inventory List
+// Function = Inventory List
 function renderEntries() {
   cmpLayout.setRemote(saveEntriesMatchingSearch().map(entry => ({ ...entry, downloaded: downloadedEntryIds.has(entry.id) })), availableUsers);
   const others = availableEntries.filter((entry) => entry.kind !== 'save');
@@ -1313,7 +1409,7 @@ controls.authorizeDeviceBtn.addEventListener('click', async () => {
 
 function canReloadLanguage() {
   return !accountClosing && !activeTransfer && !browseSessionActive && !finishConfirmationPending
-    && !deviceAuthorizationPending && !proxyTestPending && !discoveryPending && !manualConnectionPending && !firewallPending && !networkEnabling && !pairingPreferencePending && !decryptedWorkspace
+    && !deviceAuthorizationPending && !proxyTestPending && !discoveryPending && !manualConnectionPending && !firewallPending && !networkChanging && !pairingPreferencePending && !decryptedWorkspace
     && !document.querySelector('dialog[open]');
 }
 
@@ -1421,8 +1517,9 @@ controls.settingsSave.addEventListener('click', async () => {
 
 controls.consoleNetwork.hidden = !window.saveTransfer.firewallAvailable;
 controls.firewallHelperBtn.addEventListener('click', async () => {
-  if (accountClosing || firewallPending) return;
+  if (accountClosing || firewallPending || networkChanging) return;
   firewallPending = true;
+  updateNetworkButtons();
   controls.firewallHelperBtn.disabled = true;
   controls.firewallStatus.textContent = uiText('Requesting Windows permission for local network access…');
   try {
@@ -1432,26 +1529,39 @@ controls.firewallHelperBtn.addEventListener('click', async () => {
     controls.firewallStatus.textContent = uiText`Could not allow local network access: ${error.message}`;
   } finally {
     firewallPending = false;
-    controls.firewallHelperBtn.disabled = accountClosing;
+    controls.firewallHelperBtn.disabled = accountClosing || networkChanging;
+    updateNetworkButtons();
   }
 });
 
+// Function = Update Notice
+const requiredUpdate = window.UpdatePrompt.create(document, {
+  canPresent: () => document.readyState !== 'loading' && canReloadLanguage(),
+  beforePresent: () => savedAccounts?.waitForChanges(),
+  onDownload: url => window.saveTransfer.openUpdate(url),
+  text: uiText,
+});
 let updateDownloadUrl = '';
+let updateCheckVersion = 0;
+// Function = Check Updates
 controls.updateCheckBtn.addEventListener('click', async () => {
+  const request = ++updateCheckVersion;
   controls.updateCheckBtn.disabled = true;
   controls.updateOpenBtn.hidden = true;
   controls.updateStatus.textContent = uiText('Checking for updates…');
   try {
     const result = await window.saveTransfer.checkForUpdates();
+    if (request !== updateCheckVersion) return;
     updateDownloadUrl = result.downloadUrl;
     controls.updateOpenBtn.hidden = !result.updateAvailable;
     controls.updateStatus.textContent = result.updateAvailable
       ? uiText`Version ${result.latestVersion} is available.`
       : uiText('You are up to date.');
+    requiredUpdate.offer(result, { force: true });
   } catch (error) {
-    controls.updateStatus.textContent = uiText`Could not check for updates: ${error.message}`;
+    if (request === updateCheckVersion) controls.updateStatus.textContent = uiText`Could not check for updates: ${error.message}`;
   } finally {
-    controls.updateCheckBtn.disabled = false;
+    if (request === updateCheckVersion) controls.updateCheckBtn.disabled = false;
   }
 });
 controls.updateOpenBtn.addEventListener('click', async () => {
@@ -1460,20 +1570,24 @@ controls.updateOpenBtn.addEventListener('click', async () => {
   try {
     await window.saveTransfer.openUpdate(updateDownloadUrl);
   } catch (error) {
-    controls.updateStatus.textContent = uiText`Could not open the download page: ${error.message}`;
+    controls.updateStatus.textContent = uiText`Could not open the download link: ${error.message}`;
   } finally {
     controls.updateOpenBtn.disabled = false;
   }
 });
 
+// Function = Startup Update
 async function checkForUpdatesOnStartup() {
+  if (updateCheckVersion !== 0) return;
+  const request = ++updateCheckVersion;
   try {
     const result = await window.saveTransfer.checkForUpdates();
-    if (!result.updateAvailable) return;
+    if (request !== updateCheckVersion || !result.updateAvailable) return;
     updateDownloadUrl = result.downloadUrl;
     controls.updateOpenBtn.hidden = false;
     controls.updateStatus.textContent = uiText`Update Available! Version ${result.latestVersion}`;
     status(uiText`Update Available! Version ${result.latestVersion}`);
+    requiredUpdate.offer(result);
   } catch {}
 }
 
@@ -1499,8 +1613,27 @@ async function loadSettings() {
   });
 }
 controls.consoleSelect.addEventListener('change', applyConsoleProfile);
-loadSettings();
-checkForUpdatesOnStartup();
+
+// Function = First Paint
+function firstPaint() {
+  if (typeof window.requestAnimationFrame !== 'function') return Promise.resolve();
+  return new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+}
+
+// Function = Start Interface
+async function startInterface() {
+  try {
+    await loadSettings();
+    await skinAppearance.whenReady();
+    await firstPaint();
+  } catch (error) {
+    status(uiText`Could not load settings: ${error.message}`);
+  }
+  try { await window.saveTransfer.appearanceReady?.(); }
+  catch (error) { appendLog(`[startup] ${error.message}`); }
+  void checkForUpdatesOnStartup();
+}
+void startInterface();
 
 controls.pairBtn.addEventListener('click', async () => {
   if (transferStartLocked()) return;

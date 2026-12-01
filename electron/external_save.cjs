@@ -6,12 +6,13 @@ const { planWorkspaceSaves, scanWorkspace } = require('./workspace_saves.cjs');
 // Function = Check decrypted saves
 async function inspectExternalWorkspace(workspace, signal, existingScan) {
   signal?.throwIfAborted();
-  const scan = existingScan || await scanWorkspace(workspace);
+  const scan = existingScan || await scanWorkspace(workspace, undefined, undefined, signal);
   if (scan.root !== path.resolve(workspace)) throw new Error('The workspace scan belongs to another folder.');
   if (scan.error) throw scan.error;
   const files = new Map(scan.files.map(file => [file.filename, file.size]));
   const roots = new Set();
   for (const filename of files.keys()) {
+    signal?.throwIfAborted();
     const name = path.basename(filename).toLowerCase();
     const parent = path.dirname(filename);
     if (name === 'chives.json') roots.add(parent);
@@ -25,11 +26,12 @@ async function inspectExternalWorkspace(workspace, signal, existingScan) {
   }
   for (const item of scan.candidates) roots.add(item.root);
   for (const root of roots) {
+    signal?.throwIfAborted();
     const missing = ['sce_sys/param.sfo', 'sce_sys/keystone', 'chives.json']
       .filter(name => !files.get(path.join(root, name)));
     if (missing.length) throw new Error(`${path.basename(root)} needs ${missing.join(', ')}.`);
   }
-  const saves = await planWorkspaceSaves(workspace, scan, true);
+  const saves = await planWorkspaceSaves(workspace, scan, true, signal);
   signal?.throwIfAborted();
   return { workspace: saves.length === 1 ? saves[0].root : scan.root, saves, scan };
 }

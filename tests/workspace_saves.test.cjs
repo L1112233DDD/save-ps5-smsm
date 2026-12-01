@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { planWorkspaceSaves } = require('../electron/workspace_saves.cjs');
+const { planWorkspaceSaves, scanWorkspace } = require('../electron/workspace_saves.cjs');
 
 // Function Test Workspace
 async function workspace(t) {
@@ -82,6 +82,50 @@ test('plans five independent decrypted containers without changing any files', a
   const before = await snapshot(root);
   assert.deepEqual(await planWorkspaceSaves(root), expected);
   assert.deepEqual(await snapshot(root), before);
+});
+
+test('workspace scanning stops before further filesystem work when canceled', async () => {
+  const root = path.resolve('cancel-workspace');
+  for (const trigger of ['before', 'directory', 'entry']) {
+    const controller = new AbortController(), calls = [];
+    const reason = new Error('Stop workspace scan');
+    if (trigger === 'before') controller.abort(reason);
+    const fileSystem = {
+      async lstat(filename) {
+        calls.push(filename);
+        const directory = filename === root;
+        if (!directory && trigger === 'entry') controller.abort(reason);
+        return { isDirectory: () => directory, isFile: () => !directory,
+          isSymbolicLink: () => false, nlink: 1, size: 1 };
+      },
+      async readdir() {
+        calls.push('readdir');
+        if (trigger === 'directory') controller.abort(reason);
+        return [{ name: 'first.dat' }, { name: 'second.dat' }];
+      },
+    };
+    await assert.rejects(scanWorkspace(root, undefined, fileSystem, controller.signal), error => error === reason);
+    assert.deepEqual(calls, trigger === 'before' ? [] : trigger === 'directory'
+      ? [root, 'readdir'] : [root, 'readdir', path.join(root, 'first.dat')]);
+  }
+});
+
+test('save planning preserves cancellation during metadata reads without reading SFO data', async t => {
+  const root = await workspace(t);
+  await save(root, 'a');
+  await save(root, 'b');
+  const scan = await scanWorkspace(root);
+  const controller = new AbortController(), reason = new Error('Stop save planning');
+  scan.chivesInfo.set(path.join(root, 'a', 'chives.json'), Promise.resolve().then(() => {
+    controller.abort(reason);
+    return {};
+  }));
+  await assert.rejects(planWorkspaceSaves(root, scan, false, controller.signal), error => error === reason);
+  assert.equal(scan.sfoInfo.size, 0);
+  const retry = await scanWorkspace(root);
+  const aborted = Object.assign(new Error('Metadata canceled'), { name: 'AbortError' });
+  retry.chivesInfo.set(path.join(root, 'a', 'chives.json'), Promise.reject(aborted));
+  await assert.rejects(planWorkspaceSaves(root, retry), error => error === aborted);
 });
 
 test('zero or one save keeps the existing single-save flow', async (t) => {

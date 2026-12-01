@@ -1,5 +1,5 @@
-GarlicTransfer - External UI Themes
-Source: GitHub main 97d273262d0c3247800e2a3a4404faadb68b7969 (v0.4.14)
+GarlicTransfer - Network and Update Controls
+Source: GitHub main 76c157c5eb0b075dc25aa711231684a62f1e91dc (v0.4.16)
 The upstream app version values are preserved.
 Our changes are rebased onto this upstream revision.
 
@@ -12,17 +12,40 @@ verify file content with fresh hashes. Our editor, batch PPSA, account, skin,
 folder and local-worker additions are retained.
 
 INSTALL
-For the complete Windows package, extract into a new folder and run
-GarlicTransfer.exe. For the Resources package, close GarlicTransfer v0.4.14
-and merge the resources folder into its installation, replacing existing files.
-Copy Skins beside GarlicTransfer.exe. Choose EBT in the sidebar Skin selector.
-The normal starting layout remains Garlic Classic. The separate theme pack
-also includes a top-navigation template for creating your own layout.
+Extract the full Windows package into a new folder and run GarlicTransfer.exe.
+For the Resources package, close GarlicTransfer and merge the resources folder
+into its installation, replacing app.asar and the four included Python files.
+The Resources update includes the matching v0.4.16 dt_export_zip.py,
+dt_ppr_client.py and dt_save_editor.py from upstream, plus dt_backend.py for
+automatic channel selection. Keep all five files together. The worker payload
+and bundled Python runtime are unchanged.
+External skins remain in their own folders.
 
 LOCAL WORKER NAME
 The local payload calls sceKernelSetProcessName("GarlicWorker.elf") at startup.
 Its packaged filename remains garlic-local-worker.elf for automatic deployment.
 A naming failure is logged and does not prevent the helper from starting.
+
+RECENT ADDITIONS CLEANUP
+The packaged Windows network script is read once; adapter checks stay fresh.
+Console-name updates compare discovered entries before copying the cache.
+Repeated identical busy states skip theme-button scans and attribute writes.
+Update prompts cancel queued preparation after Later or page disposal.
+Startup completion uses one cleanup path. Function notes use short labels,
+such as Function = Skin Loading.
+
+Returning from Windows adapter settings queues a fresh status check when active
+work finishes. Late startup update replies cannot replace a newer manual check.
+Folder scans check for cancellation during traversal and save planning.
+External encryption reuses its own validated scan within that operation;
+each new operation starts a fresh scan so later edits are detected.
+
+STARTUP SKIN DISPLAY
+The main window stays hidden until its saved skin and layout are applied.
+MOD skins also wait for their stylesheet before the first visible paint.
+Missing or failed skins show a usable fallback. Startup has a bounded
+fallback so a failed renderer cannot leave the window hidden indefinitely.
+Mascots keep their existing loading behavior and do not block startup.
 
 EDITOR LAYOUT
 Decrypted files open in Hex. Select Text to edit UTF-8 when it can be converted
@@ -166,10 +189,11 @@ Choose OFW for the transfer console: Source PS5 for PS5 to PC, Receiving PS5
 for PC to PS5. Scanning alone does not assign a console or start a transfer.
 On Windows, open Locate PS5 to check the PC adapter, network profile and local
 IPv6 status using the buttons beside Source/Receiving PS5.
-Enable IPv6 appears when IPv6 is off. Windows asks for administrator approval
-before changing that adapter. The setting stays enabled when Garlic closes.
+Adapter settings opens Windows Network Connections and identifies the adapter.
+Right-click that adapter, open Properties, check Internet Protocol Version 6
+(TCP/IPv6), and click OK. Returning to Garlic refreshes the network status.
 Allow local network access opens temporary transfer ports for this session
-on Public and Private networks. Both actions work directly from Garlic.
+on Public and Private networks. These controls stay on Locate PS5.
 Settings / Oracle / Maximum JB firmware defaults to 13.60. PS5s at or below
 the limit can be selected as JB; higher or unknown firmware cannot. Set a
 new limit, such as 14.22, and Save Settings when a newer firmware is supported.
@@ -312,7 +336,7 @@ LOCAL ADDITIONS CLEANUP
   workspaces remain available while editing, exporting or running save jobs.
 - Original saves, recovery backups and user-selected folders are preserved.
 - Existing temporary folders from earlier app sessions are not swept.
-- Function notes remain short, such as Function Workspace Scan.
+- Function notes remain short, such as Function = Workspace Scan.
 
 Cancel or timeout closes the app request. A PS5 or remote worker may finish
 its current processing after the app disconnects.
@@ -356,7 +380,7 @@ SKIN OPTIMIZATIONS
 - Scroll, focus, expanded branches and selections stay in place for color changes.
 - Warnings have a separate expandable list and stay visible after saving.
 - Skin options sort by display name, with Garlic Classic first.
-- Function notes use short identifiers such as Function Skin Loading.
+- Function notes use short identifiers such as Function = Skin Loading.
 - Existing skin format, %root%/Skins and NAME-TO-LONG remain supported.
 - All previous skin, folder and upload changes are included.
 
@@ -370,7 +394,7 @@ TREE CLEANUP
 - Keyboard context menus open once; latest actions are used after refresh.
 - Refreshing the same profile retains the selected save and current workspace.
 - Older local inventory responses cannot replace newer results.
-- Basic function notes remain, such as Function Tree Refresh.
+- Basic function notes remain, such as Function = Tree Refresh.
 
 INCLUDED TREE CLEANUP
 - Collapsed branches stay remembered while user filters hide/show them.
@@ -381,27 +405,24 @@ INCLUDED TREE CLEANUP
 - If the fallback also fails, the broken image hides with a sidebar warning.
 - Escape and menu actions restore focus to the opening row when appropriate.
 - Outside clicks, refresh and removed rows do not steal keyboard focus.
-- Function notes remain basic, such as Function Menu Focus.
+- Function notes remain basic, such as Function = Menu Focus.
 - All previous changes and external skin formats are included.
 
 VALIDATION
-The complete Node 22 suite passed 821 tests with 2 skipped and no failures.
-The Python 3.12 suite passed all 162 tests using requirements.txt dependencies.
-The syntax checks passed. Theme tests cover original controls, unsaved values,
-listeners, switching, missing assets, rejected markup, path confinement,
-reload revisions, shared save actions and version 1 compatibility.
-Windows/macOS execution and live PS5 operation still need testing.
-Electron 28.3.3 visual checks at 1000x680 loaded both themes through the
-asset protocol. All 138 original controls stayed intact over nine theme
-switches, including classic/version 1 restoration and shared save actions.
-The included local-worker payload is unchanged from upstream v0.4.14.
+The full Node 22 suite passed 928 tests with 1 skipped and no failures.
+The Python 3.12 suite passed all 190 tests using requirements.txt dependencies. Windows network scripts are also parsed and exercised through
+PowerShell with mocked adapter, profile and registry operations. Electron UI
+checks use mocked Windows actions. Actual Windows UAC/network changes and
+live PS5 operation still need testing. The worker payload and bundled Python
+runtime are unchanged. Three Python helpers match upstream v0.4.16;
+dt_backend.py also contains our automatic channel selection.
 
 CONTENTS
-The Windows ZIP includes the v0.4.14 runtime with the tested app.asar and EBT.
-The Resources ZIP replaces resources/app.asar and adds Skins/ebt beside the app.
-The source ZIP contains the complete project, tests and both theme examples.
-The theme example ZIP contains Skins/ebt and Skins/layout-theme-template.
-skin-template/my-onion/ remains the simple version 1 color-and-mascot example.
+The Windows ZIP includes the v0.4.16 runtime with the updated app.asar.
+The Resources ZIP contains resources/app.asar and four Python helpers.
+The source ZIP contains the complete project, tests and optional theme examples.
+EBT remains an external MOD and is not installed into the Windows package.
+Existing Skins folders can be retained separately.
 
 MASCOT LOADING FIX (v0.3.3)
 Mascots remain invisible until their image load event. The reserved image
@@ -474,3 +495,78 @@ scroll and avoiding extra artwork loads. Edited assets are rechecked; failed
 assets can be retried with Reload. Mascot requests avoid layout asset scans.
 Theme folder scans stop at 4,096 entries or 16 folder levels. Invalid templates
 cannot reuse the app-generated stylesheet ID. Function notes remain short.
+
+WINDOWS NETWORK ACTIONS
+On Locate PS5, select the source or receiving PS5 and choose Check network.
+Click Public or Private in the returned status to switch that actual Windows
+network profile. The prompt names the adapter and target category. Windows
+administrator approval is requested only when a change is needed. Domain and
+unknown profiles cannot be changed here. The helper rechecks the route,
+adapter identity and network profile before applying the change.
+
+Adapter settings opens the native Windows Network Connections panel through
+Control Panel. The user opens the named adapter's Properties and checks IPv6.
+The launcher returns when Windows starts the process. It does not wait for
+the user to close the window or report a false failure after 15 seconds.
+Garlic does not enable bindings or write IPv6 registry settings. A system-wide
+IPv6 disable is reported separately because its adapter checkbox cannot fix it.
+Read-only adapter checks use readable PowerShell commands. Existing optional
+Public/Private changes still request Windows administrator approval.
+Opening adapter settings and changing profiles are blocked during active work.
+All network controls stay beside the selected console on Locate PS5.
+
+AUTOMATIC CHANNEL SELECTION
+The old Use IPv6 channel checkbox is removed. Older saved preferences migrate
+to automatic selection. The PC IPv6 interface input remains in Advanced
+connection settings and retains its entered value. Before each PS5-to-PC session, the backend checks the
+adapter routed to that PS5, its active state, Windows IPv6 policy, and whether
+its link-local IPv6 address can bind locally. It selects IPv6 when available
+and otherwise selects IPv4. IPv6 on an unrelated adapter does not affect it.
+The Locate PS5 status is informative; transfer startup performs a fresh check.
+PC-to-PS5 keeps upstream hardware negotiation. Hardware type 3 requires IPv6
+data and cannot fall back to IPv4 if IPv6 is unavailable.
+
+UPDATE POPUP AND DOWNLOAD LATER
+A confirmed newer stable GitHub release opens an Update Available dialog.
+Active transfers, decrypted save workspaces, network changes and open dialogs
+finish before it appears. Pending account-name edits are saved first; invalid
+names can be corrected before the popup appears.
+The two choices are Download update and Download Later. Download opens the
+matching official file. Download Later closes the popup and keeps automatic
+reminders quiet for the rest of that app session, including language/page
+reloads. A full app restart can remind again. Check for updates in Settings
+can still open the popup intentionally. No preference is permanently saved.
+Release notes from the same GitHub release are shown in a scrollable region.
+Notes are displayed as text. Missing notes use a clear fallback message.
+Offline/failed update checks and current versions do not block the app.
+
+SYSTEM-MATCHED DOWNLOAD
+The updater compares the current version with GitHub's latest stable release
+and identifies the operating system and processor architecture. The popup
+shows a matching official installer or portable package when one is available.
+Windows uses the matching installer, macOS uses a matching or universal DMG,
+and Linux prefers the matching AppImage. Sidecar files are ignored. If the
+release has no clear matching package, the app opens its official release
+page for manual selection. Downloads are not executed or installed by the app.
+
+UPDATE TEST RESOURCES
+GarlicTransfer-0.4.13-Update-Test-Resources.zip contains the same tested app
+code but reports version 0.4.13 through Electron, so GitHub's newer stable
+release triggers the update flow. Merge its resources folder into the closed
+app, replacing all five files. Launch the app to test the popup and download.
+After testing, restore the files from the normal v0.4.16 Resources ZIP. The test does not modify the official GitHub release or install updates.
+
+UPSTREAM v0.4.16 BASE
+The source is based on main 76c157c5eb0b075dc25aa711231684a62f1e91dc.
+Upstream proxy settings and proxied update checks are preserved, alongside
+its PPR wait, PS4 sealed-key, save and export fixes. The network actions and
+Download Later/notes changes are applied on top of this revision.
+
+CONSOLE DISCOVERY CACHE
+Console discovery still returns found consoles when Windows blocks saving
+console-names.json. The activity log explains that names could not be saved.
+Temporary rename locks are retried four times with 350 ms total waiting.
+Unchanged names are not rewritten. Updates use separate temporary files,
+serialize within this app, and preserve the previous cache on failure.
+Unreadable or malformed cache files are retained for recovery.
+The cache fix does not change antivirus settings.

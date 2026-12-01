@@ -192,3 +192,17 @@ test('malformed, missing-account and oversized SFO files never invent a current 
     assert.equal((await editor.workspaceInfo(root)).accountId, '');
   }
 });
+
+test('workspace info preserves cancellation while reading account and title metadata', async t => {
+  const root = await fixture(t);
+  for (const basename of ['param.sfo', 'chives.json']) {
+    const controller = new AbortController(), reason = new Error('Stop workspace info');
+    const open = fs.open;
+    const mock = t.mock.method(fs, 'open', async (filename, ...args) => {
+      if (path.basename(filename) === basename) controller.abort(reason);
+      return open(filename, ...args);
+    });
+    await assert.rejects(workspaceInfo(root, undefined, undefined, controller.signal), error => error === reason);
+    mock.mock.restore();
+  }
+});

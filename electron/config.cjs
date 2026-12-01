@@ -14,7 +14,7 @@ const fields = [
   'useRemoteOracle', 'serverUrl', 'proxyUrl', 'workerKey', 'workerKeyRevision', 'oracleHost', 'oraclePort',
   'interface', 'hardware', 'output', 'metadata', 'assets',
   'userId', 'titleId', 'entryId', 'userName', 'sourcePort', 'dataPort', 'discoveryPort', 'preferIpv6', 'rememberPairing',
-  'uploadDisplayName', 'uiLayout', 'jbFirmwareLimit', 'uiLanguage', 'installationId', 'authorizedUser', 'ipv6DefaultRevision',
+  'uploadDisplayName', 'uiLayout', 'jbFirmwareLimit', 'uiLanguage', 'installationId', 'authorizedUser',
 ];
 const defaults = {
   useRemoteOracle: true,
@@ -24,7 +24,7 @@ const defaults = {
   workerKeyRevision: 2,
   oracleHost: '192.168.0.125',
   oraclePort: 9022,
-  interface: 'wlp4s0',
+  interface: '',
   hardware: 0,
   output: defaultDownloads,
   metadata: '',
@@ -36,8 +36,7 @@ const defaults = {
   sourcePort: 1004,
   dataPort: 1005,
   discoveryPort: 1006,
-  preferIpv6: true,
-  ipv6DefaultRevision: 1,
+  preferIpv6: 'auto',
   rememberPairing: true,
   uploadDisplayName: 'GarlicTransfer',
   uiLayout: 'chill',
@@ -71,7 +70,6 @@ function loadSettings() {
   const storedWorkerKey = String(stored.workerKey || '').trim();
   const storedWorkerKeyRevision = Number(stored.workerKeyRevision || 0);
   const hasCurrentWorkerKey = storedWorkerKeyRevision === defaults.workerKeyRevision && storedWorkerKey;
-  const storedIpv6DefaultRevision = Number(stored.ipv6DefaultRevision || 0);
   return {
     ...defaults,
     ...stored,
@@ -90,10 +88,7 @@ function loadSettings() {
     discoveryPort: Number(stored.discoveryPort || defaults.discoveryPort),
     uiLayout: /^[a-z][a-z0-9-]{0,63}$/.test(stored.uiLayout || '') ? stored.uiLayout : 'chill',
     uiLanguage: i18n.preference(stored.uiLanguage),
-    ipv6DefaultRevision: defaults.ipv6DefaultRevision,
-    preferIpv6: storedIpv6DefaultRevision >= defaults.ipv6DefaultRevision
-      ? (stored.preferIpv6 === undefined ? defaults.preferIpv6 : stored.preferIpv6 === 'true')
-      : true,
+    preferIpv6: defaults.preferIpv6,
     rememberPairing: stored.rememberPairing !== 'false',
     jbFirmwareLimit: normalizeFirmwareLimit(stored.jbFirmwareLimit) || defaults.jbFirmwareLimit,
   };
@@ -110,7 +105,8 @@ function saveSettings(settings) {
     const value = field === 'uiLayout' ? (/^[a-z][a-z0-9-]{0,63}$/.test(settings[field] || '') ? settings[field] : 'chill')
       : field === 'uiLanguage' ? i18n.preference(settings[field])
       : field === 'workerKeyRevision' ? defaults.workerKeyRevision
-      : field === 'ipv6DefaultRevision' ? defaults.ipv6DefaultRevision
+      : field === 'preferIpv6' ? defaults.preferIpv6
+      : field === 'interface' ? (settings.interface ?? previous.interface)
       : field === 'rememberPairing' ? rememberPairing
       : field === 'proxyUrl' ? proxyUrl
       : field === 'useRemoteOracle' ? Boolean(settings[field]) : field === 'jbFirmwareLimit' ? limit : settings[field];

@@ -6,7 +6,7 @@
 })(typeof window === 'object' ? window : globalThis, function build() {
   const { t: uiText } = typeof module === 'object' && module.exports ? require('./i18n.js') : globalThis.GarlicI18n;
   const layouts = typeof module === 'object' && module.exports ? require('./theme_layout.js') : globalThis.ThemeLayout;
-  // Function Skin Controls
+  // Function = Skin Controls
   function create(document, bridge, onApply) {
     const byId = (id) => document.getElementById(id);
     const select = byId('uiLayout'), status = byId('layoutStatus');
@@ -27,7 +27,7 @@
       onWarning: message => { themeWarnings.set(select.value, [message]); showWarnings(); },
     });
 
-    // Function Skin Warnings
+    // Function = Skin Warnings
     function showWarnings() {
       const warnings = [...new Set([...catalogWarnings, ...[...artworkWarnings.values()].flat(), ...[...themeWarnings.values()].flat()])];
       warningList.replaceChildren(...warnings.map((message) => {
@@ -37,7 +37,7 @@
       byId('skinWarningSummary').textContent = uiText`Skin warnings (${warnings.length})`;
     }
 
-    // Function Mascot Display
+    // Function = Mascot Display
     function displayMascot(skin, current, source, warnings, fallback = false) {
       if (current !== artworkRequest) return;
       const candidate = image.cloneNode(false);
@@ -63,7 +63,7 @@
       candidate.src = source;
     }
 
-    // Function Mascot Loading
+    // Function = Mascot Loading
     function loadMascot(skin) {
       if (!skin) {
         artworkRequest++; artworkKey = ''; image.onerror = null; image.onload = null;
@@ -145,7 +145,7 @@
       return true;
     }
 
-    // Function Skin Colors
+    // Function = Skin Colors
     function apply(id) {
       const skin = catalog.find((item) => item.id === id);
       const current = ++themeRequest;
@@ -159,7 +159,7 @@
       return applyTheme(skin, current);
     }
 
-    // Function Skin Loading
+    // Function = Skin Loading
     async function reload(selected = select.value) {
       const current = ++request, selectedAtStart = choice;
       try {
@@ -193,7 +193,7 @@
       }
     }
 
-    // Function Skin Saving
+    // Function = Skin Saving
     select.addEventListener('change', () => {
       const id = select.value, revision = ++choice;
       apply(id);
@@ -210,7 +210,7 @@
       try { await bridge.openSkinsFolder(); }
       catch (error) { status.textContent = uiText`Could not open skins folder: ${error.message}`; }
     });
-    return { apply, reload };
+    return { apply, reload, whenReady: () => layout?.whenReady() || Promise.resolve() };
   }
   return { create };
 });

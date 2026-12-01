@@ -10,6 +10,7 @@ const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { LocalPcStore } = require('../electron/local_pc.cjs');
 const { makeSfo } = require('./fixtures/sfo.cjs');
+const { inspectExternalWorkspace } = require('../electron/external_save.cjs');
 
 const execute = promisify(execFile);
 const python = process.platform === 'win32' ? 'python' : 'python3';
@@ -193,4 +194,53 @@ test('changing the Local PC destination requires reselection before the worker r
   assert.equal(f.calls.length, 0);
   await f.call('release-temporary', temporaryId);
   assert.deepEqual(await fs.readdir(path.join(f.root, 'save-editor')), []);
+});
+
+test('external saves scan once per operation, unwrap their tree and ignore renderer scan data', async t => {
+  const f = await fixture(t);
+  const wrapper = path.join(f.root, 'wrapper');
+  await makeSave(path.join(wrapper, 'slot'), 'PPSA10001', account, 'sdimg_SLOT');
+  const reads = new Map(), opens = new Map();
+  const readdir = fs.readdir, open = fs.open;
+  t.mock.method(fs, 'readdir', async (filename, ...args) => {
+    const selected = path.resolve(filename);
+    reads.set(selected, (reads.get(selected) || 0) + 1);
+    return readdir(filename, ...args);
+  });
+  t.mock.method(fs, 'open', async (filename, ...args) => {
+    const selected = path.resolve(filename);
+    opens.set(selected, (opens.get(selected) || 0) + 1);
+    return open(filename, ...args);
+  });
+  const { temporaryId, workspace, info } = await f.call('prepare-external-encrypt', wrapper);
+  const once = () => {
+    assert.equal(reads.get(workspace), 1);
+    assert.equal(reads.get(path.join(workspace, 'sce_sys')), 1);
+    assert.equal(opens.get(path.join(workspace, 'sce_sys', 'param.sfo')), 1);
+    assert.equal(opens.get(path.join(workspace, 'chives.json')), 1);
+  };
+  once();
+  assert.equal(info.root, workspace);
+  assert.deepEqual(Array.from(info.files, file => file.path), ['chives.json', 'game.dat', 'sce_sys/keystone', 'sce_sys/param.sfo']);
+  const forged = await inspectExternalWorkspace(workspace);
+  const owner = '1122334455667788';
+  await fs.writeFile(path.join(workspace, 'sce_sys', 'param.sfo'), makeSfo(owner, 'PPSA10001'));
+  const metadataPath = path.join(workspace, 'chives.json');
+  const metadata = JSON.parse(await fs.readFile(metadataPath, 'utf8'));
+  await fs.writeFile(metadataPath, JSON.stringify({ ...metadata, encrypted_name: 'sdimg_FRESH' }));
+  reads.clear(); opens.clear();
+  const result = await f.commit(temporaryId, { sourceScan: forged.scan, trustedInspection: forged });
+  once();
+  assert.equal(result.paths[0], path.join(f.localRoot, owner, 'PPSA10001', 'sdimg_FRESH'));
+  assert.equal(f.calls[0].account_id, owner);
+  await fs.writeFile(metadataPath, '{broken');
+  reads.clear(); opens.clear();
+  await assert.rejects(f.call('job', {
+    operation: 'encrypt', workspace, accountId: owner, output: path.join(f.root, 'forged.zip'),
+    useRemoteOracle: false, oracleHost: '127.0.0.1', sourceScan: forged.scan, trustedInspection: forged,
+  }), /Invalid metadata.*chives\.json/);
+  assert.equal(reads.get(workspace), 1);
+  assert.equal(opens.get(metadataPath), 1);
+  assert.equal(f.calls.length, 1);
+  await f.call('release-temporary', temporaryId);
 });

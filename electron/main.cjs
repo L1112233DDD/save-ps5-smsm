@@ -8,12 +8,12 @@ const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { getNetworkStatus, enableIpv6 } = require('./windows_network.cjs');
+const { getNetworkStatus, openAdapterProperties, setNetworkProfile } = require('./windows_network.cjs');
 const { allowFirewallAccess } = require('./windows_firewall.cjs');
 const { startRemoteOracle, stopRemoteOracle } = require('./remote_oracle.cjs');
 const { loadSettings, saveSettings } = require('./config.cjs');
 const { authorizeDevice } = require('./device_auth.cjs');
-const { checkForUpdates } = require('./updates.cjs');
+const { checkForUpdates, isUpdateUrl } = require('./updates.cjs');
 const { normalizeProxyUrl, testProxy } = require('./proxy.cjs');
 const i18n = require('./i18n.js');
 const { titleName } = require('./titles.cjs');
@@ -22,6 +22,7 @@ const { registerSaveEditor, stopSaveJobs, hasActiveSaveJob } = require('./save_e
 const { LocalPcStore } = require('./local_pc.cjs');
 const { AccountStore } = require('./account_store.cjs');
 const { registerAccountClose } = require('./account_close.cjs');
+const { createStartup } = require('./window_startup.cjs');
 const { LocalHelper } = require('./local_helper.cjs');
 const { recordConsoleNames } = require('./console_names.cjs');
 const { resourceRoot, localWorkerElf, workDir, pythonBin } = require('./paths.cjs');
@@ -29,7 +30,7 @@ registerSkinScheme(protocol);
 let window;
 let interfaceLanguage = 'en';
 let active = null;
-let ipv6ChangePending = false;
+let networkChangePending = false;
 let oracleRelay = null;
 let confirmationPending = false;
 let deviceAuthorizationPending = false;
@@ -46,7 +47,7 @@ const localHelper = new LocalHelper({
 });
 let closeServicesTask;
 
-// Function Local Shutdown
+// Function = Local Shutdown
 function closeLocalServices() {
   if (!closeServicesTask) closeServicesTask = (async () => {
     stopActive();
@@ -99,7 +100,7 @@ async function ensureOracle(options, session) {
   send('log', { message: `[oracle] using ${host}:${port}` });
 }
 
-// Function Upload Cleanup
+// Function = Upload Cleanup
 function releaseUploadSession(session) {
   if (!session || !session.releaseStage || session.preparing ||
       (session.process && !session.processClosed) || (session.metadataProcess && !session.metadataClosed)) return;
@@ -132,15 +133,15 @@ function pairingSessionRoot() {
   return pairingSessionDirectory;
 }
 
-// Function Transfer Guard
+// Function = Transfer Guard
 function requireTransferAvailable() {
   requireStableNetwork();
   if (active) throw new Error('another transfer is already running');
 }
 
-// Function Adapter Guard
+// Function = Adapter Guard
 function requireStableNetwork() {
-  if (ipv6ChangePending) throw new Error('Wait for the IPv6 change to finish.');
+  if (networkChangePending) throw new Error('Wait for the network settings change to finish.');
 }
 
 function startDownload(options) {
@@ -301,7 +302,7 @@ function getConsoles(options) {
     child.stdout.on('data', (data) => { buffer += data; });
     child.stderr.on('data', (data) => { buffer += data; });
     child.on('error', reject);
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
       if (code !== 0) return reject(new Error(buffer.trim() || 'console discovery failed'));
       try {
         const consoles = JSON.parse(buffer).consoles || [];
@@ -309,7 +310,11 @@ function getConsoles(options) {
         const namedConsoles = consoles.map(console => typeof options.profileId === 'string' && selectedId
           && typeof console.hostId === 'string' && console.hostId.trim().toUpperCase() === selectedId
           ? { ...console, profileId: options.profileId } : console);
-        recordConsoleNames(options.profileRoot || options.output, namedConsoles);
+        try {
+          await recordConsoleNames(options.profileRoot || options.output, namedConsoles);
+        } catch (error) {
+          send('log', { message: `[discovery] Consoles found, but their names could not be saved: ${error.message}` });
+        }
         resolve(consoles);
       } catch (error) {
         reject(error);
@@ -587,26 +592,51 @@ async function loadInterface(language, page) {
 }
 
 app.whenReady().then(() => {
-  registerSkinHandler(protocol, url => resolveSkinAsset(path.join(__dirname, 'skins'), skinsFolder(), url));
-  window = new BrowserWindow({
-    width: 1380,
-    height: 900,
-    minWidth: 1000,
-    minHeight: 680,
-    autoHideMenuBar: process.platform !== 'darwin',
-    backgroundColor: '#11151b',
-    icon: path.join(__dirname, 'icon.png'),
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  registerAccountClose({ app, window, ipcMain, dialog,
-    beforeClose: closeLocalServices,
-    onError: error => send('log', { message: `Account close: ${error.message}` }) });
-  return loadInterface(resolvedInterfaceLanguage(loadSettings().uiLanguage));
+  let startup;
+  try {
+    registerSkinHandler(protocol, url => resolveSkinAsset(path.join(__dirname, 'skins'), skinsFolder(), url));
+    window = new BrowserWindow({
+      show: false,
+      width: 1380,
+      height: 900,
+      minWidth: 1000,
+      minHeight: 680,
+      autoHideMenuBar: process.platform !== 'darwin',
+      backgroundColor: '#11151b',
+      icon: path.join(__dirname, 'icon.png'),
+      webPreferences: {
+        backgroundThrottling: false,
+        preload: path.join(__dirname, 'preload.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    startup = createStartup(window, {
+      ipcMain, pageUrl: pathToFileURL(path.join(__dirname, 'index.html')).href,
+      onWarning: message => {
+        console.warn(`[startup] ${message}`);
+        send('log', { message: `[startup] ${message}` });
+      },
+    });
+    registerAccountClose({ app, window, ipcMain, dialog,
+      beforeClose: closeLocalServices,
+      onError: error => send('log', { message: `Account close: ${error.message}` }) });
+    let language = 'en';
+    try { language = resolvedInterfaceLanguage(loadSettings().uiLanguage); }
+    catch (error) { console.warn('Could not read startup preferences:', error.message); }
+    return loadInterface(language).catch(error => {
+      startup.fail(`The interface could not start: ${error.message}`);
+      dialog.showErrorBox('GarlicTransfer could not load', String(error.message || error));
+    });
+  } catch (error) {
+    if (startup) startup.fail(`The interface could not start: ${error.message}`);
+    else {
+      console.error('Could not start GarlicTransfer:', error);
+      dialog.showErrorBox('GarlicTransfer could not start', String(error.message || error));
+      app.quit();
+    }
+  }
 });
 
 app.on('will-quit', stopActive);
@@ -747,7 +777,7 @@ ipcMain.handle('transfer:inventory', (_event, metadataPath) => getInventory(meta
 ipcMain.handle('local:inventory', (_event, assets) => runLocalSaveOperation('list', [assets]));
 ipcMain.handle('local:profiles', (_event, assets) => runLocalSaveOperation('profiles', [assets]));
 
-// Function PC Loading
+// Function = PC Loading
 function pcInventoryNames(result) {
   return { ...result, entries: result.entries.map((entry) => ({ ...entry, name: titleName(entry.title) })) };
 }
@@ -798,12 +828,12 @@ ipcMain.handle('local:import', (_event, { assets, entryId, filename, source, loc
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('updates:check', () => checkForUpdates(app.getVersion(), { proxyUrl: loadSettings().proxyUrl }));
 ipcMain.handle('updates:open', (_event, downloadUrl) => {
-  if (typeof downloadUrl !== 'string' || !/^https:\/\/github\.com\/earthonion\/GarlicTransfer\/releases\//.test(downloadUrl)) {
+  if (!isUpdateUrl(downloadUrl)) {
     throw new Error('Invalid update download URL');
   }
   return shell.openExternal(downloadUrl);
 });
-// Function Network Actions
+// Function = Network Actions
 function requireNetworkWindow(event) {
   if (process.platform !== 'win32') throw new Error('Network settings are only available on Windows.');
   const frame = event.senderFrame;
@@ -822,17 +852,22 @@ ipcMain.handle('windows:network-status', (event, host) => {
   requireNetworkWindow(event);
   return getNetworkStatus(host);
 });
-ipcMain.handle('windows:enable-ipv6', async (event, host, interfaceIndex) => {
+// Function = Network Change
+async function changeNetwork(event, action) {
   requireNetworkWindow(event);
   requireStableNetwork();
-  if (active || hasActiveSaveJob()) throw new Error('Finish the active transfer or save operation before enabling IPv6.');
-  ipv6ChangePending = true;
+  if (active || hasActiveSaveJob()) throw new Error('Finish the active transfer or save operation before changing network settings.');
+  networkChangePending = true;
   try {
-    return await enableIpv6(host, interfaceIndex);
+    return await action();
   } finally {
-    ipv6ChangePending = false;
+    networkChangePending = false;
   }
-});
+}
+ipcMain.handle('windows:adapter-properties', (event, host, interfaceIndex) =>
+  changeNetwork(event, () => openAdapterProperties(host, interfaceIndex)));
+ipcMain.handle('windows:set-network-profile', (event, host, interfaceIndex, profile) =>
+  changeNetwork(event, () => setNetworkProfile(host, interfaceIndex, profile)));
 ipcMain.handle('transfer:discover', (_event, options) => getConsoles(options));
 ipcMain.handle('transfer:power', () => {
   if (active && active.kind === 'upload' && active.process && active.process.exitCode === null) {
@@ -879,7 +914,7 @@ ipcMain.handle('settings:reload-language', async (event) => {
   return true;
 });
 
-// Function Confirmation
+// Function = Confirmation
 ipcMain.handle('app:confirm', async (event, message) => {
   if (typeof message !== 'string' || !message.trim() || message.length > 4096) {
     throw new Error('Enter a confirmation message up to 4096 characters.');
@@ -899,7 +934,7 @@ ipcMain.handle('app:confirm', async (event, message) => {
   }
 });
 
-// Function Account Actions
+// Function = Account Actions
 ipcMain.handle('accounts:get', () => accountStore.getState());
 ipcMain.handle('accounts:add', (_event, id, name) => accountStore.add(id, name));
 ipcMain.handle('accounts:rename', (_event, id, name) => accountStore.rename(id, name));
@@ -922,7 +957,7 @@ registerSaveEditor({
   ensureLocalWorker: host => localHelper.ensure(host),
 });
 
-// Function Skin Folder
+// Function = Skin Folder
 function skinsFolder() { return externalSkinsFolder(app.isPackaged, app.getPath('exe'), app.getAppPath()); }
 ipcMain.handle('skins:list', () => loadSkins(path.join(__dirname, 'skins'), skinsFolder()));
 ipcMain.handle('skins:mascot', (_event, id) => getSkinMascot(path.join(__dirname, 'skins'), skinsFolder(), id));

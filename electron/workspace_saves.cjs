@@ -140,16 +140,20 @@ async function readChivesFile(scan, filename) {
 }
 
 // Function = Scan Workspace
-async function scanWorkspace(root, ignoredPaths = new Set(), fileSystem = fs) {
+async function scanWorkspace(root, ignoredPaths = new Set(), fileSystem = fs, signal) {
+  signal?.throwIfAborted();
   if (typeof root !== 'string' || !root || root.includes('\0')) throw new Error('select a decrypted save workspace');
   const workspace = path.resolve(root);
   const scan = { root: workspace, files: [], sfoCandidates: [], candidates: [], sfoInfo: new Map(), chivesInfo: new Map(), error: null };
   async function visit(directory, details) {
+    signal?.throwIfAborted();
     if (!details.isDirectory() || details.isSymbolicLink()) throw new Error(`workspace links or special files are not supported: ${directory}`);
     for (const entry of await fileSystem.readdir(directory, { withFileTypes: true })) {
+      signal?.throwIfAborted();
       const filename = path.join(directory, entry.name);
       if (ignoredPaths.has(filename)) continue;
       const details = await fileSystem.lstat(filename);
+      signal?.throwIfAborted();
       if (details.isSymbolicLink() || (!details.isFile() && !details.isDirectory()) || (details.isFile() && details.nlink !== 1)) {
         scan.error ||= new Error(`workspace links or special files are not supported: ${filename}`);
         if (!details.isFile() || details.isSymbolicLink()) continue;
@@ -165,6 +169,7 @@ async function scanWorkspace(root, ignoredPaths = new Set(), fileSystem = fs) {
     }
   }
   await visit(workspace, await fileSystem.lstat(workspace));
+  signal?.throwIfAborted();
   return scan;
 }
 
@@ -175,9 +180,10 @@ async function readSfoFile(filename, cache = new Map()) {
 }
 
 // Function = Plan Saves
-async function planWorkspaceSaves(root, scan = null, includeSingle = false) {
+async function planWorkspaceSaves(root, scan = null, includeSingle = false, signal) {
+  signal?.throwIfAborted();
   const workspace = path.resolve(root);
-  scan ||= await scanWorkspace(root);
+  scan ||= await scanWorkspace(root, undefined, undefined, signal);
   if (scan.root !== workspace) throw new Error('the workspace scan belongs to another folder');
   if (scan.error) throw scan.error;
   const files = scan.files.map(file => file.filename);
@@ -185,6 +191,7 @@ async function planWorkspaceSaves(root, scan = null, includeSingle = false) {
   if (!candidates.length && includeSingle) throw new Error('The decrypted save needs sce_sys/param.sfo, sce_sys/keystone and chives.json.');
   if (!includeSingle && (candidates.length < 2 || candidates.some(candidate => candidate.root === workspace))) return [];
   for (let index = 0; index < candidates.length; index++) {
+    signal?.throwIfAborted();
     for (const other of candidates.slice(index + 1)) {
       if (contains(candidates[index].root, other.root) || contains(other.root, candidates[index].root)) {
         throw new Error('batch save folders overlap; keep each save in its own folder');
@@ -192,6 +199,7 @@ async function planWorkspaceSaves(root, scan = null, includeSingle = false) {
     }
   }
   for (const filename of files) {
+    signal?.throwIfAborted();
     if (METADATA_NAMES.has(path.basename(filename).toLowerCase())
         && !candidates.some(candidate => path.dirname(filename) === candidate.root)) {
       throw new Error(`batch saves require separate metadata in each save folder: ${filename}`);
@@ -206,15 +214,18 @@ async function planWorkspaceSaves(root, scan = null, includeSingle = false) {
   }
   const planned = [], outputs = new Set();
   for (const candidate of candidates) {
+    signal?.throwIfAborted();
     const label = path.relative(workspace, candidate.root).split(path.sep).join('/') || path.basename(workspace);
     try {
       if (path.basename(path.dirname(candidate.sfo)) !== 'sce_sys' || path.basename(candidate.sfo) !== 'param.sfo') {
         throw new Error('use sce_sys/param.sfo with its original filename');
       }
       const metadata = await readChivesFile(scan, path.join(candidate.root, 'chives.json'));
+      signal?.throwIfAborted();
       if ((includeSingle || candidates.length > 1) && !hasPs5Geometry(metadata)) throw new Error('invalid PS5 chives.json geometry');
       if (metadata.platform && metadata.platform !== 'PS5') throw new Error('expected PS5 save metadata');
       const sfo = await readSfoFile(candidate.sfo, scan.sfoInfo);
+      signal?.throwIfAborted();
       const titleId = metadata.title_id || sfo.titleId;
       const encryptedName = metadata.encrypted_name || path.basename(candidate.root);
       if (typeof titleId !== 'string' || !/^PPSA\d{5}$/.test(titleId)) throw new Error('missing or invalid PPSA title ID');
@@ -227,6 +238,8 @@ async function planWorkspaceSaves(root, scan = null, includeSingle = false) {
       outputs.add(output);
       planned.push({ root: candidate.root, label, titleId, accountId: sfo.accountId, encryptedName });
     } catch (error) {
+      signal?.throwIfAborted();
+      if (error.name === 'AbortError') throw error;
       const kind = candidates.length > 1 ? 'batch save' : 'save';
       throw new Error(`cannot prepare ${kind} ${label}: ${error.message}`, { cause: error });
     }
