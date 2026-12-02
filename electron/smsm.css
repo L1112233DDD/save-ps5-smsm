@@ -464,3 +464,16 @@ body[data-layout] .pairing-preference-copy > label { display: inline-flex; align
 .smsm-quiet-update { position: fixed; z-index: 9000; bottom: 44px; left: 24px; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 14px; background: #1d1a10f2; border: 1px solid #ffc83d88; color: #f4ead2; font-size: 14px; box-shadow: 0 10px 30px #0009; }
 .smsm-quiet-update button { height: 32px; padding: 0 12px; border-radius: 10px; background: #ffc83d; border: 0; color: #241900; font-weight: 700; font-size: 13.5px; }
 .smsm-quiet-update .smsm-quiet-close { width: 28px; padding: 0; background: transparent; color: #cfc6ad; font-size: 18px; font-weight: 400; }
+
+/* 1.1.22 — الحساب والمستخدم نازلين في سطر الأزرار */
+body[data-layout] .sidebar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand console" "nav users"; align-items: center; }
+body[data-layout] .smsm-account-panel { justify-self: end; align-self: stretch; justify-content: center; }
+body[data-layout] .nav { align-self: stretch; align-items: center; }
+@media (max-width: 1100px) {
+  body[data-layout] .sidebar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand console" "nav nav" "users users"; }
+  body[data-layout] .smsm-account-panel { justify-self: stretch; }
+}
+body[data-layout] .smsm-account-panel { align-self: center; }
+body[data-layout] .sidebar-footer { justify-self: end; }
+body[data-layout] .nav { align-self: center; }
+body[data-layout] .nav-item, body[data-layout] .cmp-nav-btn { min-width: 0; padding: 0 10px; }
