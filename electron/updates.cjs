@@ -102,14 +102,41 @@ function releaseAsset(release, platform, arch, latestVersion) {
   return candidates[0]?.asset || null;
 }
 
+// Function = Latest release from the web page (no API limit)
+async function releaseFromPage(fetchImpl) {
+  const options = { headers: { 'User-Agent': 'Save-PS5-SMSM-Update-Check' }, redirect: 'follow', signal: AbortSignal.timeout(15000) };
+  const latest = await fetchImpl(`https://github.com/${UPDATE_REPO}/releases/latest`, options);
+  const location = updateLocation(String(latest.url || ''));
+  if (!latest.ok || !location || location.kind !== 'tag') throw new Error('GitHub release page unavailable');
+  const tag = location.tag, base = `https://github.com/${UPDATE_REPO}/releases/download/${encodeURIComponent(tag)}/`;
+  const page = await fetchImpl(`https://github.com/${UPDATE_REPO}/releases/expanded_assets/${encodeURIComponent(tag)}`, options);
+  if (!page.ok) throw new Error(`GitHub returned HTTP ${page.status}`);
+  const html = await page.text(), names = new Set(), prefix = `/${UPDATE_REPO}/releases/download/${tag}/`;
+  for (const match of html.matchAll(/href="([^"]+)"/g)) {
+    const href = match[1];
+    if (href.startsWith(prefix)) names.add(decodeURIComponent(href.slice(prefix.length)));
+  }
+  return {
+    tag_name: tag, html_url: `https://github.com/${UPDATE_REPO}/releases/tag/${encodeURIComponent(tag)}`, body: '', draft: false, prerelease: false,
+    assets: [...names].filter(name => !/[\/]/.test(name)).map(name => ({ name, browser_download_url: base + encodeURIComponent(name) })),
+  };
+}
+
 // Function = Check Updates
 async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url, options) => fetchRemote(url, options, proxyUrl), platform = process.platform, arch = systemArch(platform) } = {}) {
-  const response = await fetchImpl(RELEASE_API, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Save-PS5-SMSM-Update-Check' },
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
-  const release = await response.json();
+  let release;
+  try {
+    const response = await fetchImpl(RELEASE_API, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Save-PS5-SMSM-Update-Check' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
+    release = await response.json();
+  } catch (error) {
+    // Save PS5 SMSM: GitHub's API allows only 60 checks an hour per internet connection.
+    // When it refuses, read the same release from the normal release page instead.
+    release = await releaseFromPage(fetchImpl).catch(() => { throw error; });
+  }
   if (!release || typeof release !== 'object' || Array.isArray(release)) throw new Error('GitHub returned an invalid release');
   if (release.draft || release.prerelease) throw new Error('The latest release is not stable');
   const location = updateLocation(release.html_url);
