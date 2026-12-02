@@ -180,6 +180,6 @@
   let pending = 0;
   new MutationObserver(() => {
     if (pending) return;
-    pending = requestAnimationFrame(() => { pending = 0; attach(); applyMode(); });
+    pending = setTimeout(() => { pending = 0; attach(); applyMode(); }, 50);
   }).observe(document.body, { childList: true, subtree: true });
 })();

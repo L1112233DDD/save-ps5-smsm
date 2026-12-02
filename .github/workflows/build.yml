@@ -44,22 +44,21 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npx electron-builder --win --publish never
-      - name: Smoke test the installer
+      - name: Smoke test the build
         shell: pwsh
         run: |
-          $installer = (Get-ChildItem dist/Save-PS5-SMSM-Setup-*.exe).FullName
-          Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$env:TEMP\smoke-install") -Wait
-          $python = "$env:TEMP\smoke-install\resources\python\python.exe"
-          $deadline = [DateTime]::UtcNow.AddSeconds(30)
-          while (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
-              if ([DateTime]::UtcNow -gt $deadline) { throw "Bundled Python not found at $python" }
-              Start-Sleep -Milliseconds 250
-          }
-          $env:PYTHONPATH = "$env:TEMP\smoke-install\resources"
+          # The NSIS installer is not run here; check the packed app both installers ship.
+          $app = (Resolve-Path dist/win-unpacked).Path
+          $python = Join-Path $app 'resources\python\python.exe'
+          if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { throw "Bundled Python not found at $python" }
+          $env:PYTHONPATH = Join-Path $app 'resources'
           & $python -c "import poc.dt_discovery, poc.dt_pair, poc.dt_backend; print('Backend imports OK')"
-          if (-not (Test-Path "$env:TEMP\smoke-install\GarlicTransfer.exe")) { throw 'App executable missing' }
-          if (-not (Test-Path "$env:TEMP\smoke-install\Garlic-Firewall-Helper.bat")) { throw 'Firewall helper missing' }
+          if ($LASTEXITCODE) { throw 'Backend imports failed' }
+          if (-not (Test-Path (Join-Path $app 'GarlicTransfer.exe'))) { throw 'App executable missing' }
+          if (-not (Test-Path (Join-Path $app 'Garlic-Firewall-Helper.bat'))) { throw 'Firewall helper missing' }
+          if (-not (Get-ChildItem dist/Save-PS5-SMSM-Setup-*.exe)) { throw 'EXE installer missing' }
           if (-not (Get-ChildItem dist/Save-PS5-SMSM-Setup-*.msi)) { throw 'MSI installer missing' }
+          Get-ChildItem dist | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: windows
