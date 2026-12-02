@@ -337,8 +337,8 @@ test('startup reminders can be deferred and the manual Check for updates can reo
   resolveStartup(result);
   const dialog = f.document.getElementById('updateRequiredDialog');
   await until(() => dialog.open, 'The startup update popup did not open');
-  f.document.getElementById('updateRequiredDownload').click();
-  await until(() => f.downloads.length === 1, 'The popup did not open the official page');
+  // Save PS5 SMSM: the update starts downloading by itself as soon as the popup opens.
+  await until(() => f.downloads.length === 1, 'The popup did not start the update by itself');
   assert.deepEqual(f.downloads, [result.downloadUrl]);
   assert.equal(dialog.open, true);
   assert.equal(f.document.getElementById('updateRequiredExit'), null);
