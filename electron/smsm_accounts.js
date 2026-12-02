@@ -65,6 +65,14 @@
     document.dispatchEvent(new CustomEvent('smsm-accounts-changed', { detail: api.get() }));
   }
 
+  // The original "user" filter of the console/library lists (cmpUserSelect); classic layout uses localUserSelect.
+  function filterSelect() {
+    const cmp = $('cmpUserSelect');
+    return document.body.dataset.layout === 'cmp' && cmp ? cmp : $('localUserSelect');
+  }
+  const hasOption = (control, id) => Boolean(control && [...control.options].some(option => option.value === id));
+  function currentPage() { return document.querySelector('.nav-item.active')?.dataset.page || ''; }
+
   // PS5 users (console profiles): gathered from the console, the library and earlier runs.
   function users() {
     const map = new Map();
@@ -78,6 +86,7 @@
     try { for (const user of (typeof availableUsers !== 'undefined' && Array.isArray(availableUsers) ? availableUsers : [])) add(user.id, user.name); } catch {}
     try { for (const user of (typeof cmpLocalUsers !== 'undefined' && Array.isArray(cmpLocalUsers) ? cmpLocalUsers : [])) add(user.id, user.name); } catch {}
     for (const option of $('localUserSelect')?.options || []) if (option.value) add(option.value, /^(.+) \(/.exec(option.textContent)?.[1]);
+    for (const option of $('cmpUserSelect')?.options || []) if (option.value) add(option.value, /^(.+) · /.exec(option.textContent)?.[1]);
     const list = [...map.values()];
     try { localStorage.setItem(USERS, JSON.stringify(list.slice(0, 32))); } catch {}
     return list;
@@ -98,13 +107,14 @@
   let wanted = '';
   function picked() { try { return localStorage.getItem(PICKED) || ''; } catch { return ''; } }
   function currentUser() {
-    const source = $('localUserSelect');
-    return source?.value || (source && [...source.options].some(option => option.value === picked()) ? '' : picked());
+    const source = filterSelect();
+    if (source?.value) return source.value;
+    return hasOption(source, picked()) ? '' : picked();
   }
-  // Apply the picked user to the library filter as soon as that user shows up there.
+  // Apply the picked user to the original filter as soon as that user shows up in it.
   function applyWanted() {
-    const source = $('localUserSelect');
-    if (!wanted || !source || source.disabled || ![...source.options].some(option => option.value === wanted)) return;
+    const source = filterSelect();
+    if (!wanted || !source || source.disabled || !hasOption(source, wanted)) return;
     const id = wanted; wanted = '';
     if (source.value !== id) { source.value = id; source.dispatchEvent(new Event('change')); }
   }
@@ -142,18 +152,20 @@
 
   function pickUser(id) {
     if (userDialog.open) userDialog.close();
-    const source = $('localUserSelect');
     try { localStorage.setItem(PICKED, id); } catch {}
-    document.querySelector('.nav-item[data-page="library"]')?.click();
-    if (source && !id && source.value) { source.value = ''; source.dispatchEvent(new Event('change')); }
+    // From the console or settings page, jump to where the saves are listed.
+    if (!['download', 'upload', 'library'].includes(currentPage())) {
+      const fromConsole = typeof availableUsers !== 'undefined' && Array.isArray(availableUsers) && availableUsers.length;
+      document.querySelector(`.nav-item[data-page="${fromConsole ? 'download' : 'library'}"]`)?.click();
+    }
+    const source = filterSelect();
+    if (source && !id && source.value && !source.disabled) { source.value = ''; source.dispatchEvent(new Event('change')); }
     wanted = id;
     applyWanted();
-    setTimeout(applyWanted, 400);
+    setTimeout(() => { applyWanted(); renderUsers(); }, 400);
     const upload = $('userSelect');
-    if (id && upload && [...upload.options].some(option => option.value.toLowerCase() === id)) {
-      upload.value = [...upload.options].find(option => option.value.toLowerCase() === id).value;
-      upload.dispatchEvent(new Event('change'));
-    }
+    const match = id && upload && [...upload.options].find(option => option.value.toLowerCase() === id);
+    if (match) { upload.value = match.value; upload.dispatchEvent(new Event('change')); }
     const account = accountOfOwner(id);
     if (account && state.accounts.some(item => item.id === account) && select.value !== account) {
       select.value = account;
@@ -177,8 +189,8 @@
   }
 
   function showUser(owner) {
-    const source = $('localUserSelect');
-    if (!owner || !source || source.disabled || ![...source.options].some(option => option.value === owner) || source.value === owner) return;
+    const source = filterSelect();
+    if (!owner || !source || source.disabled || !hasOption(source, owner) || source.value === owner) return;
     source.value = owner;
     source.dispatchEvent(new Event('change'));
   }
@@ -196,11 +208,14 @@
   userPick?.addEventListener('click', openUsers);
   $('smsmUserClose')?.addEventListener('click', () => userDialog.close());
 
-  const library = $('localUserSelect');
-  if (library) {
-    new MutationObserver(() => setTimeout(() => { applyWanted(); renderUsers(); }, 0)).observe(library, { childList: true });
-    library.addEventListener('change', renderUsers);
+  for (const control of [$('localUserSelect'), $('cmpUserSelect')]) {
+    if (!control) continue;
+    new MutationObserver(() => setTimeout(() => { applyWanted(); renderUsers(); }, 0)).observe(control, { childList: true });
+    control.addEventListener('change', () => setTimeout(renderUsers, 0));
   }
+  // Each page keeps its own filter, so refresh the button when the page changes.
+  document.addEventListener('click', event => { if (event.target.closest?.('.nav-item')) setTimeout(() => { if (wanted) applyWanted(); renderUsers(); }, 50); });
+
 
   function openDialog(id = '') {
     editing = id;
