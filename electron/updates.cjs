@@ -92,9 +92,9 @@ function releaseAsset(release, platform, arch, latestVersion) {
       if (architectures.length !== 1 || architectures[0] !== arch) continue;
     } else {
       // Upstream's unlabelled Setup/AppImage builds are x64.
-      const legacy = platform === 'win32' ? `Save-PS5-SMSM-Setup-${latestVersion}.exe`
-        : platform === 'linux' ? `Save-PS5-SMSM-${latestVersion}.AppImage` : '';
-      if (arch !== 'x64' || name.toLowerCase() !== legacy.toLowerCase()) continue;
+      const legacy = platform === 'win32' ? [`Save-PS5-SMSM-Setup-${latestVersion}.exe`, `Save-PS5-SMSM-Setup-${latestVersion}.msi`]
+        : platform === 'linux' ? [`Save-PS5-SMSM-${latestVersion}.AppImage`] : [];
+      if (arch !== 'x64' || !legacy.some(item => item.toLowerCase() === name.toLowerCase())) continue;
     }
     candidates.push({ asset, rank, format });
   }

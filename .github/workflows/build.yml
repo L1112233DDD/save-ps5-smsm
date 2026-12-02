@@ -57,7 +57,7 @@ jobs:
           if (-not (Test-Path (Join-Path $app 'GarlicTransfer.exe'))) { throw 'App executable missing' }
           if (-not (Test-Path (Join-Path $app 'Garlic-Firewall-Helper.bat'))) { throw 'Firewall helper missing' }
           if (-not (Get-ChildItem dist/Save-PS5-SMSM-Setup-*.exe)) { throw 'EXE installer missing' }
-          if (-not (Get-ChildItem dist/Save-PS5-SMSM-Setup-*.msi)) { throw 'MSI installer missing' }
+          if (-not (Get-ChildItem dist/Save-PS5-SMSM-*-win-x64.msi)) { throw 'MSI installer missing' }
           Get-ChildItem dist | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
