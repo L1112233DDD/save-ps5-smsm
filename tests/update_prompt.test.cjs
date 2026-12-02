@@ -385,8 +385,8 @@ test('a late startup reply cannot replace a newer manual update and its download
   assert.match(versions.textContent, /0\.4\.17/);
   assert.equal(f.document.getElementById('updateStatus').textContent, message);
   assert.equal(f.document.getElementById('status').textContent, status);
-  f.document.getElementById('updateRequiredDownload').click();
-  await until(() => f.downloads.length === 1, 'The manual update link did not open');
+  // Save PS5 SMSM: the newer update starts downloading by itself.
+  await until(() => f.downloads.length === 1, 'The manual update did not start by itself');
   f.document.getElementById('updateRequiredLater').click();
   f.document.getElementById('updateOpenBtn').click();
   await until(() => f.downloads.length === 2, 'The settings update link did not open');
