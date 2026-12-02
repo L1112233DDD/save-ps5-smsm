@@ -392,3 +392,70 @@ body[data-layout] .smsm-account-row:first-child > select { grid-row: 2; grid-col
 body[data-layout] .smsm-account-row:first-child > .smsm-info { grid-row: 2; grid-column: 2; }
 body[data-layout] .smsm-account-row:first-child > .smsm-account-actions { grid-row: 2; grid-column: 3; }
 body[data-layout] .cmp-connection label { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; }
+
+/* ══════════ 1.1.20 — account rows stacked like a table, tidy sections ══════════ */
+/* Header switcher: الحساب on top, المستخدم under it, labels in one column, fields in the next */
+body[data-layout] .smsm-account-panel { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 12px; border: 1px solid #2e2e31; border-radius: 14px; background: #0f0f11b3; }
+body[data-layout] .smsm-account-row, body[data-layout] .smsm-account-row:first-child { display: grid; grid-template-columns: 74px 230px auto auto; grid-template-rows: auto; align-items: center; column-gap: 8px; row-gap: 0; }
+body[data-layout] .smsm-account-row > label, body[data-layout] .smsm-account-row:first-child > label { grid-row: 1; grid-column: 1; padding: 0; font-size: 13px; color: #b5b5ba; text-align: start; }
+body[data-layout] .smsm-account-row > select, body[data-layout] .smsm-account-row:first-child > select { grid-row: 1; grid-column: 2; width: 230px; max-width: none; min-width: 0; height: 36px; min-height: 36px; }
+body[data-layout] .smsm-account-row:first-child > .smsm-info { grid-row: 1; grid-column: 3; }
+body[data-layout] .smsm-account-row:first-child > .smsm-account-actions { grid-row: 1; grid-column: 4; }
+body[data-layout] .smsm-account-actions button { height: 36px; }
+body[data-layout] .smsm-account-row + .smsm-account-row { padding-top: 6px; border-top: 1px solid #26262a; }
+
+/* Sections inside cards: title on one side, its main button on the other */
+body[data-layout] .console-locator-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+body[data-layout] .console-locator-heading h3 { margin: 0; }
+body[data-layout] .console-locator-heading .btn-primary { min-width: 200px; height: 40px; }
+body[data-layout] .card > .card-hint { margin: 4px 0 14px; }
+body[data-layout] .card h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+body[data-layout] .card h3::before { content: ""; width: 4px; height: 18px; border-radius: 4px; background: var(--smsm-gold); flex: 0 0 auto; }
+
+/* Every sub-part of a card starts on its own line, divided by a thin line */
+body[data-layout] .card > .table-wrap { margin: 0 0 4px; border: 1px solid #2c2c2f; border-radius: 12px; overflow: hidden; }
+body[data-layout] .card > .table-wrap table { width: 100%; }
+body[data-layout] .card > .table-wrap th, body[data-layout] .card > .table-wrap td { padding: 10px 14px; }
+body[data-layout] .card > .table-wrap tbody tr:last-child td { border-bottom: 0; }
+body[data-layout] .console-target-group, body[data-layout] .manual-drawer, body[data-layout] .pairing-preference {
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid #2a2a2d;
+}
+body[data-layout] .console-target-group { display: grid; grid-template-columns: minmax(240px, 1fr) auto; gap: 10px 16px; align-items: end; }
+body[data-layout] .console-target-group > label { display: flex; flex-direction: column; gap: 6px; margin: 0; font-weight: 600; font-size: 14px; }
+body[data-layout] .console-target-group input { height: 40px; }
+body[data-layout] .console-network { display: flex; flex-direction: column; gap: 6px; }
+body[data-layout] .network-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+body[data-layout] .network-actions button { height: 40px; padding: 0 16px; }
+body[data-layout] #consoleLocatorStatus { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: #ffc83d0f; border: 1px solid #ffc83d2e; color: #e9e2cc; }
+body[data-layout] .manual-drawer summary { cursor: pointer; font-weight: 600; color: #d8d8dc; padding: 4px 0; }
+body[data-layout] .manual-drawer summary:hover { color: var(--smsm-gold-2); }
+body[data-layout] .manual-group { display: grid; grid-template-columns: minmax(220px, 360px) auto; gap: 10px; align-items: end; margin-top: 10px; }
+body[data-layout] .manual-group label { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+body[data-layout] .manual-group input, body[data-layout] .manual-group button { height: 40px; }
+
+/* Pairing card */
+body[data-layout] .pair-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+body[data-layout] .pair-group button { height: 40px; min-width: 180px; }
+body[data-layout] .pairing-preference { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
+/* Settings and other forms: label above field, full width, same spacing */
+body[data-layout] .card > label:not(.checkbox) { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+body[data-layout] .settings-footer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+body[data-layout] .settings-footer .settings-hint { margin: 0; }
+
+/* The ⓘ marks sit quietly next to what they explain */
+body[data-layout] .card .smsm-info { opacity: .6; }
+body[data-layout] .card .smsm-info:hover { opacity: 1; }
+
+@media (max-width: 1100px) {
+  body[data-layout] .console-target-group { grid-template-columns: 1fr; }
+  body[data-layout] .smsm-account-row, body[data-layout] .smsm-account-row:first-child { grid-template-columns: 70px minmax(150px, 210px) auto auto; }
+  body[data-layout] .smsm-account-row > select { width: 100%; }
+}
+body[data-layout] .console-locator-heading { justify-content: flex-start; }
+body[data-layout] .console-locator-heading .btn-primary { margin-inline-start: auto; }
+body[data-layout] .console-target-group > label, body[data-layout] .manual-group label, body[data-layout] .card > label:not(.checkbox) { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 0; row-gap: 6px; }
+body[data-layout] .console-target-group > label > input, body[data-layout] .console-target-group > label > select,
+body[data-layout] .manual-group label > input, body[data-layout] .card > label:not(.checkbox) > input, body[data-layout] .card > label:not(.checkbox) > select { flex: 1 0 100%; }
+body[data-layout] .network-actions .smsm-info { margin-inline: -2px 6px; }
+body[data-layout] .pairing-preference-copy > label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }

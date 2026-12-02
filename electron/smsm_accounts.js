@@ -129,8 +129,12 @@
 
   // Accounts read from the PlayStation join the account list by themselves (name + account number).
   let syncTimer = null, syncing = false;
+  // Names the app made up before the real PlayStation name was known (e.g. "مستخدم 7c51bb33aa839f43").
+  const AUTO_NAME = /^(?:مستخدم\s+)?[0-9a-f]{8,16}(?:\s+\d+)?$/i;
+  const needsName = (user, list = state.accounts) => user.accountId && user.name && !HEX.test(user.name.toLowerCase())
+    && list.some(account => account.id === user.accountId && AUTO_NAME.test(account.name.trim()));
   function scheduleSync(list) {
-    if (!list.some(user => user.accountId && !state.accounts.some(account => account.id === user.accountId))) return;
+    if (!list.some(user => (user.accountId && !state.accounts.some(account => account.id === user.accountId)) || needsName(user))) return;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(() => syncAccounts(list), 300);
   }
@@ -140,6 +144,13 @@
     let latest = null;
     try {
       for (const user of list) {
+        if (needsName(user)) {
+          const taken = new Set(state.accounts.filter(account => account.id !== user.accountId).map(account => account.name.trim().toLowerCase()));
+          let name = user.name.slice(0, 64), n = 2;
+          while (taken.has(name.toLowerCase())) name = `${user.name.slice(0, 58)} ${n++}`;
+          try { latest = await bridge.rename(user.accountId, name); state.accounts = latest.accounts || state.accounts; } catch {}
+          continue;
+        }
         if (!user.accountId || state.accounts.some(account => account.id === user.accountId)) continue;
         const taken = new Set(state.accounts.map(account => account.name.trim().toLowerCase()));
         let name = (user.name || `مستخدم ${user.id}`).slice(0, 64), n = 2;

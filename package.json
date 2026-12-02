@@ -1,6 +1,6 @@
 {
   "name": "save-ps5-smsm",
-  "version": "1.1.19",
+  "version": "1.1.20",
   "private": true,
   "description": "Save PS5 SMSM — Arabic PS5 save transfer tool (based on GarlicTransfer by earthonion)",
   "repository": {
