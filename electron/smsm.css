@@ -282,3 +282,113 @@ body #log, body #mySavesLog { font-size: 13px; }
 .smsm-guide-dots span { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.18); }
 .smsm-guide-dots span.done { background: rgba(255,200,60,.5); }
 .smsm-guide-dots span.on { background: #ffc83c; width: 22px; border-radius: 6px; }
+
+/* ══════════ SMSM 1.1.18 — polished look ══════════
+   One consistent system: 12px controls, 16px cards, soft gold accents, calmer surfaces.
+   Selectors start with body[data-layout] so they win over cmp_skin.css. */
+:root { --smsm-r-ctl: 11px; --smsm-r-card: 16px; --smsm-surface: #19191b; --smsm-surface-2: #212124; --smsm-soft-gold: #ffc83d1f; }
+body { gap: 10px; padding: 12px; background: radial-gradient(900px 420px at 92% -10%, #2b2414 0%, transparent 60%), radial-gradient(700px 400px at 0% 110%, #1a1710 0%, transparent 60%), #0a0a0b; }
+
+/* Header */
+body[data-layout] .sidebar { gap: 10px 16px; padding: 10px 14px; border-radius: 20px; background: linear-gradient(180deg, #1d1d20f2, #151517f2); border-color: #2e2e31; box-shadow: 0 1px 0 #ffffff0d inset, 0 12px 30px #00000059; }
+body[data-layout] .cmp-brand img { width: 48px; height: 48px; filter: drop-shadow(0 0 10px #ffb30055); }
+body[data-layout] .cmp-brand > span { font-size: 20px; letter-spacing: .01em; }
+body[data-layout] .cmp-brand small { font-size: 12.5px; color: #a9a9ae; }
+
+/* Account / user switcher: two compact fields side by side */
+body[data-layout] .smsm-account-panel { flex-direction: row; align-items: flex-end; gap: 12px; padding: 0; border: 0; background: transparent; }
+body[data-layout] .smsm-account-row { flex-direction: column; align-items: stretch; gap: 4px; }
+body[data-layout] .smsm-account-row:first-child { display: grid; grid-template-columns: minmax(170px, 210px) auto; grid-template-rows: auto auto; column-gap: 6px; row-gap: 4px; }
+body[data-layout] .smsm-account-row:first-child label { grid-column: 1 / -1; }
+body[data-layout] .smsm-account-row label { min-width: 0; font-size: 12px; font-weight: 600; color: #a9a9ae; padding-inline-start: 4px; }
+body[data-layout] .smsm-account-panel select { min-width: 170px; max-width: 230px; height: 38px; border-radius: var(--smsm-r-ctl); background-color: #0f0f11; border: 1px solid #3a3a3e; }
+body[data-layout] .smsm-account-panel select:hover { border-color: #55555a; }
+body[data-layout] .smsm-account-actions button { height: 38px; padding: 0 12px; border-radius: var(--smsm-r-ctl); background: #26262a; border: 1px solid #3a3a3e; color: #e8e8ea; font-size: 13px; }
+body[data-layout] .smsm-account-actions button:hover:not(:disabled) { background: #303034; border-color: var(--smsm-gold); color: #fff; }
+body[data-layout] .smsm-account-actions button:disabled { opacity: .45; }
+
+/* Connection pill, version and guide button */
+body[data-layout] .sidebar-footer { gap: 10px; }
+body[data-layout] .console-badge { height: 38px; padding: 0 14px; background: #1f1f22; border-color: #3a3a3e; }
+body[data-layout] .console-badge.connected { background: #10291e; border-color: #1f8f5f; }
+body[data-layout] .version { color: #77777c; font-size: 12px; }
+body[data-layout] .smsm-guide-btn { height: 38px; padding: 0 14px; border-radius: var(--smsm-r-ctl); background: var(--smsm-soft-gold); border: 1px solid #ffc83d66; color: var(--smsm-gold-2); font-weight: 600; }
+body[data-layout] .smsm-guide-btn:hover { background: #ffc83d33; border-color: var(--smsm-gold); color: #fff; }
+
+/* Tabs: a slim segmented bar */
+body[data-layout] .nav { gap: 4px; padding: 4px; border-radius: 15px; background: #0c0c0d; border-color: #29292c; }
+body[data-layout] .nav-item, body[data-layout] .cmp-nav-btn { height: 40px; border-radius: 11px; font-size: 14.5px; color: #b9b9be; transition: background .15s, color .15s, box-shadow .15s; }
+body[data-layout] .nav-item:hover { background: #1f1f22; color: #fff; }
+body[data-layout] .nav-item.active { background: linear-gradient(180deg, #ffd65c, #ffc83d 60%, #f0b000); border-color: transparent; color: #241900; font-weight: 700; box-shadow: 0 4px 16px #ffc83d38; }
+body[data-layout] .nav-item.active .smsm-info { border-color: #241900; color: #241900; }
+
+/* Main frame */
+body[data-layout] .main { border-radius: 20px; background: #111113f2; border-color: #2a2a2d; box-shadow: 0 12px 30px #00000059; }
+body[data-layout] .status-bar { min-height: 0; padding: 8px 20px; background: transparent; border-bottom: 1px solid #232326; }
+body[data-layout] #status { color: #cfcfd4; font-size: 14px; }
+body[data-layout] .status-bar .btn-cancel { height: 32px; padding: 0 14px; }
+
+/* Connection strip: one tidy row */
+body[data-layout] .cmp-connection { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; margin: 12px 20px 0; padding: 10px 14px; border-radius: 14px; background: var(--smsm-surface); border-color: #2c2c2f; }
+body[data-layout] .cmp-connection label { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #9d9da2; }
+body[data-layout] .cmp-target { display: inline-block; min-height: 0; margin: 0; padding: 5px 12px; border-radius: 999px; background: #0e0e10; border: 1px solid #333337; color: #ededf0; font-size: 13.5px; }
+body[data-layout] #cmpConnectionSettings, body[data-layout] #cmpViewLog { grid-column: auto; justify-self: auto; height: 34px; padding: 0 14px; font-size: 13.5px; }
+
+/* Pages */
+body[data-layout] .page-scroll { padding: 20px 24px 28px; scrollbar-color: #3a3a3e transparent; }
+body[data-layout] .page { max-width: 1180px; margin-inline: auto; }
+body[data-layout] .page-header { margin-bottom: 16px; padding-inline-start: 14px; border-inline-start: 4px solid var(--smsm-gold); }
+body[data-layout] .page-header h2 { font-size: 24px; font-weight: 700; color: #fff; margin-bottom: 2px; }
+body[data-layout] .page-desc { color: #a0a0a6; margin: 0; }
+
+/* Cards */
+body[data-layout] .card { border-radius: var(--smsm-r-card); background: linear-gradient(180deg, var(--smsm-surface-2), var(--smsm-surface)); border: 1px solid #2e2e31; padding: 18px 20px; box-shadow: 0 1px 0 #ffffff0a inset, 0 6px 18px #00000040; }
+body[data-layout] .card + .card { margin-top: 14px; }
+body[data-layout] .card:focus-within { border-color: #ffc83d99; box-shadow: 0 0 0 1px #ffc83d33, 0 6px 18px #00000040; }
+body[data-layout] .card h3 { font-size: 17px; font-weight: 700; margin-top: 0; }
+body[data-layout] .action-card { background: transparent; border: 0; padding: 0; box-shadow: none; }
+body[data-layout] .card-hint, body[data-layout] .hint { color: #a5a5ab; }
+
+/* Controls */
+body[data-layout] button { border-radius: var(--smsm-r-ctl); transition: background .15s, border-color .15s, color .15s, box-shadow .15s; }
+body[data-layout] button.secondary, body[data-layout] button:not(.btn-primary):not(.nav-item):not(.cmp-nav-btn):not(.smsm-info):not(.log-toggle):not(.log-copy):not(.btn-danger):not(.smsm-guide-btn) { background: #26262a; border: 1px solid #3a3a3e; color: #ececef; }
+body[data-layout] button:not(.btn-primary):not(.nav-item):not(.cmp-nav-btn):not(.smsm-info):not(.log-toggle):not(.log-copy):not(.btn-danger):not(.smsm-guide-btn):hover:not(:disabled) { background: #303034; border-color: #ffc83d99; color: #fff; }
+body[data-layout] button:disabled { cursor: not-allowed; opacity: .5; }
+body[data-layout] .btn-primary { border-radius: var(--smsm-r-ctl); box-shadow: 0 4px 16px #ffc83d33; }
+body[data-layout] .btn-primary:hover:not(:disabled) { box-shadow: 0 6px 22px #ffc83d55; transform: translateY(-1px); }
+body[data-layout] input, body[data-layout] select, body[data-layout] textarea { border-radius: var(--smsm-r-ctl); background-color: #0f0f11; border: 1px solid #3a3a3e; }
+body[data-layout] input:hover, body[data-layout] select:hover { border-color: #55555a; }
+body[data-layout] input:focus, body[data-layout] select:focus, body[data-layout] textarea:focus { border-color: var(--smsm-gold); box-shadow: 0 0 0 3px #ffc83d26; outline: none; }
+body[data-layout] select { min-height: 38px; }
+
+/* Big action buttons (e.g. "تصفح تخزينات الجهاز"): calm card-like, not a giant yellow slab */
+body[data-layout] .btn-large { max-width: 560px; padding: 16px 20px; border-radius: 16px; }
+body[data-layout] .btn-large.btn-primary { box-shadow: 0 6px 22px #ffc83d2e; }
+
+/* Trees and tables */
+body[data-layout] .cmp-tree { border-radius: 14px; background: #0d0d0f; border-color: #2e2e31; }
+body[data-layout] table { border-collapse: separate; border-spacing: 0; }
+body[data-layout] th { background: #17171a; color: var(--smsm-gold-2); font-weight: 600; border-bottom: 1px solid #2e2e31; }
+body[data-layout] td { border-bottom: 1px solid #222225; }
+
+/* Ready-made save card */
+body[data-layout] .smsm-ready-card { background: linear-gradient(180deg, #241f12, #19181a 70%); border-color: #ffc83d55; }
+body[data-layout] .smsm-ready-drop { border-radius: 14px; background: #0f0f1199; }
+
+/* Log dock */
+body[data-layout] .log-dock { background: #0d0d0f; border-top: 1px solid #232326; }
+
+/* Dialogs */
+body dialog.modal { border-radius: 20px; border: 1px solid #ffc83d66; background: linear-gradient(180deg, #1f1f22, #17171a); padding: 22px 24px; }
+body dialog.modal::backdrop { background: #000000a6; backdrop-filter: blur(3px); }
+
+@media (max-width: 1100px) {
+  body[data-layout] .smsm-account-panel { flex-wrap: wrap; }
+  body[data-layout] .cmp-connection { grid-template-columns: 1fr auto auto; margin: 10px 14px 0; }
+}
+body[data-layout] .smsm-account-row:first-child { grid-template-columns: minmax(170px, 210px) auto auto; align-items: center; }
+body[data-layout] .smsm-account-row:first-child > label { grid-row: 1; grid-column: 1 / -1; }
+body[data-layout] .smsm-account-row:first-child > select { grid-row: 2; grid-column: 1; }
+body[data-layout] .smsm-account-row:first-child > .smsm-info { grid-row: 2; grid-column: 2; }
+body[data-layout] .smsm-account-row:first-child > .smsm-account-actions { grid-row: 2; grid-column: 3; }
+body[data-layout] .cmp-connection label { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; }
