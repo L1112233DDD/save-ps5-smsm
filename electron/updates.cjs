@@ -1,5 +1,7 @@
 const { fetchRemote } = require('./proxy.cjs');
-const RELEASE_API = 'https://api.github.com/repos/earthonion/GarlicTransfer/releases/latest';
+// Save PS5 SMSM: updates come from the SMSM repository, never from upstream.
+const UPDATE_REPO = 'L1112233DDD/save-ps5-smsm';
+const RELEASE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 const os = require('node:os');
 
 // Function = Read Version
@@ -28,7 +30,9 @@ function updateLocation(value) {
   try {
     const url = new URL(value);
     if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.port || url.username || url.password) return null;
-    const match = url.pathname.match(/^\/earthonion\/GarlicTransfer\/releases\/(tag|download)\/([^/]+)(?:\/([^/]+))?$/);
+    const prefix = `/${UPDATE_REPO}/releases/`;
+    if (!url.pathname.startsWith(prefix)) return null;
+    const match = url.pathname.slice(prefix.length - 1).match(/^\/(tag|download)\/([^/]+)(?:\/([^/]+))?$/);
     if (!match || (match[1] === 'tag' ? match[3] !== undefined : !match[3])) return null;
     const tag = decodeURIComponent(match[2]), asset = match[3] && decodeURIComponent(match[3]);
     if ([tag, asset].some(part => part && /[\/\\\x00-\x1f\x7f]/.test(part))) return null;
@@ -65,7 +69,7 @@ function releaseAsset(release, platform, arch, latestVersion) {
   const token = (name, pattern) => new RegExp(`(?:^|[-_. ])(?:${pattern})(?=$|[-_. ])`, 'i').test(name);
   const candidates = [];
   for (const asset of Array.isArray(release.assets) ? release.assets : []) {
-    if (!asset || typeof asset.name !== 'string' || !/^garlic[-._ ]?transfer(?:[-._ ]|$)/i.test(asset.name)) continue;
+    if (!asset || typeof asset.name !== 'string' || !/^save[-._ ]?ps5[-._ ]?smsm(?:[-._ ]|$)/i.test(asset.name)) continue;
     const location = updateLocation(asset.browser_download_url);
     if (!location || location.kind !== 'download' || location.tag !== release.tag_name || location.asset !== asset.name) continue;
     const name = asset.name, format = extensions.findIndex(extension => extension.test(name));
@@ -87,8 +91,8 @@ function releaseAsset(release, platform, arch, latestVersion) {
       if (architectures.length !== 1 || architectures[0] !== arch) continue;
     } else {
       // Upstream's unlabelled Setup/AppImage builds are x64.
-      const legacy = platform === 'win32' ? `GarlicTransfer.Setup.${latestVersion}.exe`
-        : platform === 'linux' ? `GarlicTransfer-${latestVersion}.AppImage` : '';
+      const legacy = platform === 'win32' ? `Save-PS5-SMSM-Setup-${latestVersion}.exe`
+        : platform === 'linux' ? `Save-PS5-SMSM-${latestVersion}.AppImage` : '';
       if (arch !== 'x64' || name.toLowerCase() !== legacy.toLowerCase()) continue;
     }
     candidates.push({ asset, rank, format });
@@ -100,7 +104,7 @@ function releaseAsset(release, platform, arch, latestVersion) {
 // Function = Check Updates
 async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url, options) => fetchRemote(url, options, proxyUrl), platform = process.platform, arch = systemArch(platform) } = {}) {
   const response = await fetchImpl(RELEASE_API, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'GarlicTransfer-Update-Check' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Save-PS5-SMSM-Update-Check' },
     signal: AbortSignal.timeout(10000),
   });
   if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);

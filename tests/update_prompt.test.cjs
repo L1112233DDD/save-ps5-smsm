@@ -7,7 +7,7 @@ const { create } = require('../electron/update_prompt.js');
 
 const result = {
   currentVersion: '0.4.15', latestVersion: '0.4.16', updateAvailable: true,
-  downloadUrl: 'https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.16',
+  downloadUrl: 'https://github.com/L1112233DDD/save-ps5-smsm/releases/tag/v0.4.16',
 };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
@@ -44,8 +44,8 @@ test('only a confirmed available update opens the version prompt', t => {
 
 test('a matched system asset is named and an unmatched system has an explicit release-page fallback', t => {
   const f = fixture(t);
-  f.api.offer({ ...result, systemLabel: 'Windows x64', assetName: 'GarlicTransfer-Setup-0.4.16.exe', downloadMatched: true });
-  assert.equal(f.document.getElementById('updateRequiredPackage').textContent, 'Download for Windows x64: GarlicTransfer-Setup-0.4.16.exe');
+  f.api.offer({ ...result, systemLabel: 'Windows x64', assetName: 'Save-PS5-SMSM-Setup-0.4.16.exe', downloadMatched: true });
+  assert.equal(f.document.getElementById('updateRequiredPackage').textContent, 'Download for Windows x64: Save-PS5-SMSM-Setup-0.4.16.exe');
   const other = fixture(t);
   other.api.offer({ ...result, systemLabel: 'Linux arm64', assetName: '', downloadMatched: false });
   assert.match(other.document.getElementById('updateRequiredPackage').textContent, /Linux arm64.*Choose the package.*official releases page/);
@@ -73,8 +73,8 @@ test('a newer offer refreshes the open popup before its download URL changes', a
   const f = fixture(t);
   f.api.offer(result);
   const latest = { ...result, latestVersion: '0.4.17', systemLabel: 'Windows x64',
-    assetName: 'GarlicTransfer-Setup-0.4.17.exe', downloadMatched: true,
-    downloadUrl: 'https://github.com/earthonion/GarlicTransfer/releases/download/v0.4.17/GarlicTransfer-Setup-0.4.17.exe' };
+    assetName: 'Save-PS5-SMSM-Setup-0.4.17.exe', downloadMatched: true,
+    downloadUrl: 'https://github.com/L1112233DDD/save-ps5-smsm/releases/download/v0.4.17/Save-PS5-SMSM-Setup-0.4.17.exe' };
   f.api.offer(latest);
   assert.equal(f.dialog.open, true);
   assert.match(f.document.getElementById('updateRequiredVersions').textContent, /Available: 0\.4\.17/);

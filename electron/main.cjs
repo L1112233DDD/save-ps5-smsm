@@ -3,6 +3,7 @@ const { registerSkinScheme, registerSkinHandler } = require('./skin_protocol.cjs
 const { resolveMetadata, readManifestEntry, localSaveFile } = require('./download_layout.cjs');
 const { metadataPath, otherDataPath } = require('./folder_paths.js');
 const { app, BrowserWindow, ipcMain, dialog, shell, protocol } = require('electron');
+require('./smsm_migrate.cjs').migrateFromGarlicTransfer(app);
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -465,7 +466,7 @@ function startUpload(options) {
       DT_PORT: String(options.sourcePort || 1004),
       DT_DATA_PORT: String(options.dataPort || 1005),
       DT_DISCOVERY_PORT: String(options.discoveryPort || 1006),
-      DT_HOST_NAME: String(options.uploadDisplayName || 'GarlicTransfer'),
+      DT_HOST_NAME: String(options.uploadDisplayName || 'Save PS5 SMSM'),
       // ensureOracle() has already resolved these: for the volunteer oracle it
       // points at the local relay it just started, otherwise at the configured
       // console.  dt_source used to fall back to its own 192.168.0.125:9022
@@ -603,7 +604,7 @@ app.whenReady().then(() => {
       minWidth: 1000,
       minHeight: 680,
       autoHideMenuBar: process.platform !== 'darwin',
-      backgroundColor: '#11151b',
+      backgroundColor: '#0b0b0c',
       icon: path.join(__dirname, 'icon.png'),
       webPreferences: {
         backgroundThrottling: false,
@@ -628,13 +629,13 @@ app.whenReady().then(() => {
     catch (error) { console.warn('Could not read startup preferences:', error.message); }
     return loadInterface(language).catch(error => {
       startup.fail(`The interface could not start: ${error.message}`);
-      dialog.showErrorBox('GarlicTransfer could not load', String(error.message || error));
+      dialog.showErrorBox('Save PS5 SMSM could not load', String(error.message || error));
     });
   } catch (error) {
     if (startup) startup.fail(`The interface could not start: ${error.message}`);
     else {
       console.error('Could not start GarlicTransfer:', error);
-      dialog.showErrorBox('GarlicTransfer could not start', String(error.message || error));
+      dialog.showErrorBox('Save PS5 SMSM could not start', String(error.message || error));
       app.quit();
     }
   }
@@ -926,7 +927,7 @@ ipcMain.handle('app:confirm', async (event, message) => {
   confirmationPending = true;
   try {
     const result = await dialog.showMessageBox(owner, {
-      type: 'question', title: 'GarlicTransfer', message: message.trim(),
+      type: 'question', title: 'Save PS5 SMSM', message: message.trim(),
       buttons: [i18n.t('Cancel'), i18n.t('Continue')], defaultId: 0, cancelId: 0, noLink: true,
     });
     return window === owner && !owner.isDestroyed() && !event.sender.isDestroyed?.() && result.response === 1;

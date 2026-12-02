@@ -15,9 +15,9 @@ function fixture(t, data) {
   return root;
 }
 
-test('all five bundled skins load with readable palettes', () => {
+test('all six bundled skins load with readable palettes', () => {
   const result = loadSkins(bundled, '/nonexistent');
-  assert.equal(result.skins.length, 5);
+  assert.equal(result.skins.length, 6);
   assert.deepEqual(result.warnings, []);
   for (const skin of result.skins) {
     assert.equal(skin.mascot, undefined);
@@ -40,7 +40,7 @@ test('invalid JSON and executable CSS color values are skipped independently', (
   fs.mkdirSync(path.join(root, 'broken'));
   fs.writeFileSync(path.join(root, 'broken/skin.json'), '{');
   const result = loadSkins(bundled, root);
-  assert.equal(result.skins.length, 5);
+  assert.equal(result.skins.length, 6);
   assert.equal(result.warnings.length, 2);
 });
 
@@ -58,7 +58,7 @@ test('symlinked skin folders and oversized metadata are ignored', (t) => {
   fs.writeFileSync(path.join(root, 'my-onion/skin.json'), ' '.repeat(65537));
   fs.symlinkSync(path.join(bundled, 'cmp'), path.join(root, 'linked'));
   const result = loadSkins(bundled, root);
-  assert.equal(result.skins.length, 5);
+  assert.equal(result.skins.length, 6);
   assert.equal(result.warnings.length, 1);
 });
 
@@ -93,7 +93,7 @@ test('invalid modes, colors objects and metadata roots report clear errors', (t)
   ]) {
     fs.writeFileSync(path.join(root, 'my-onion/skin.json'), JSON.stringify(data));
     const result = loadSkins(bundled, root);
-    assert.equal(result.skins.length, 5);
+    assert.equal(result.skins.length, 6);
     assert.ok(result.warnings.some((message) => message.includes(expected)));
   }
 });

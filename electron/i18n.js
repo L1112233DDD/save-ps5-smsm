@@ -1,6 +1,8 @@
 (function (root) {
   const catalogs = new Map([['en', { name: 'English', messages: {} }]]);
   let language = 'en';
+  const DEFAULT_LOCALE = 'ar';
+  const RTL_LOCALES = new Set(['ar']);
 
   function register(locale, name, messages) {
     catalogs.set(locale, { name, messages });
@@ -13,6 +15,8 @@
   function resolve(value, systemLanguages = []) {
     const selected = preference(value);
     if (selected !== 'auto') return selected;
+    // Save PS5 SMSM: Automatic means Arabic whenever the Arabic catalog is loaded.
+    if (catalogs.has(DEFAULT_LOCALE)) return DEFAULT_LOCALE;
     const supported = [...catalogs.keys()];
     for (const candidate of systemLanguages) {
       const locale = candidate.toLowerCase().replace(/_/g, '-');
@@ -46,6 +50,7 @@
 
   function localizeDocument(document) {
     document.documentElement.lang = language;
+    document.documentElement.dir = RTL_LOCALES.has(language) ? 'rtl' : 'ltr';
     const select = document.getElementById('uiLanguage');
     for (const [locale, { name }] of catalogs) {
       select.add(new document.defaultView.Option(name, locale));

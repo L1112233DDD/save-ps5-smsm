@@ -1,21 +1,21 @@
 {
-  "name": "garlic-transfer",
-  "version": "0.4.20",
+  "name": "save-ps5-smsm",
+  "version": "1.0.0",
   "private": true,
-  "description": "Guided PS5 save download and upload using local or volunteer PPR oracles",
+  "description": "Save PS5 SMSM — Arabic PS5 save transfer tool (based on GarlicTransfer by earthonion)",
   "repository": {
     "type": "git",
-    "url": "https://github.com/earthonion/GarlicTransfer.git"
+    "url": "https://github.com/L1112233DDD/save-ps5-smsm.git"
   },
   "author": {
-    "name": "earthonion",
-    "email": "earth@grr.llc"
+    "name": "SMSM",
+    "email": "noreply@github.com"
   },
-  "homepage": "https://git.etawen.dev/earthonion/GarlicTransfer",
+  "homepage": "https://github.com/L1112233DDD/save-ps5-smsm",
   "main": "electron/main.cjs",
   "scripts": {
     "start": "electron .",
-    "check": "node --check electron/main.cjs && node --check electron/preload.cjs && node --check electron/renderer.js && node --check electron/my_saves.js && node --check electron/save_editor.cjs && node --check electron/remote_oracle.cjs && node --check electron/device_auth.cjs && node --check electron/config.cjs && node --check electron/discovery.cjs && node --check electron/console_info.js && node --check electron/console_locator.js && node --check electron/titles.cjs && node --check electron/paths.cjs && node --check electron/pairing_store.cjs && node --check electron/console_names.cjs && node --check electron/download_layout.cjs && node --check electron/folder_paths.js && node --check electron/cmp_skin.js && node --check electron/skins.cjs && node --check electron/skin_appearance.js && node --check electron/skin_theme.cjs && node --check electron/skin_protocol.cjs && node --check electron/theme_layout.js && node --check electron/ui_actions.js && node --check electron/tree_bridge.js && node --check electron/local_pc.cjs && node --check electron/local_helper.cjs && node --check electron/local_worker.cjs && node --check electron/local_protocol.cjs && node --check electron/save_temps.cjs && node --check electron/workspace_io.cjs && node --check electron/workspace_tree.js && node --check electron/account_store.cjs && node --check electron/accounts_ui.js && node --check electron/account_close.cjs && node --check electron/workspace_saves.cjs && node --check electron/editor_bytes.js && node --check electron/paged_text.js && node --check electron/paged_editor.js && node --check electron/editor_pages.cjs && node --check electron/editor_text_scroll.js && node --check electron/editor_scroll.js && node --check electron/windows_network.cjs && node --check electron/windows_firewall.cjs && node --check electron/external_save.cjs && node --check electron/region_prepare.cjs && node --check electron/updates.cjs && node --check electron/update_prompt.js && node --check electron/window_startup.cjs",
+    "check": "node --check electron/main.cjs && node --check electron/preload.cjs && node --check electron/renderer.js && node --check electron/my_saves.js && node --check electron/save_editor.cjs && node --check electron/remote_oracle.cjs && node --check electron/device_auth.cjs && node --check electron/config.cjs && node --check electron/discovery.cjs && node --check electron/console_info.js && node --check electron/console_locator.js && node --check electron/titles.cjs && node --check electron/paths.cjs && node --check electron/pairing_store.cjs && node --check electron/console_names.cjs && node --check electron/download_layout.cjs && node --check electron/folder_paths.js && node --check electron/cmp_skin.js && node --check electron/skins.cjs && node --check electron/skin_appearance.js && node --check electron/skin_theme.cjs && node --check electron/skin_protocol.cjs && node --check electron/theme_layout.js && node --check electron/ui_actions.js && node --check electron/tree_bridge.js && node --check electron/local_pc.cjs && node --check electron/local_helper.cjs && node --check electron/local_worker.cjs && node --check electron/local_protocol.cjs && node --check electron/save_temps.cjs && node --check electron/workspace_io.cjs && node --check electron/workspace_tree.js && node --check electron/account_store.cjs && node --check electron/accounts_ui.js && node --check electron/account_close.cjs && node --check electron/workspace_saves.cjs && node --check electron/editor_bytes.js && node --check electron/paged_text.js && node --check electron/paged_editor.js && node --check electron/editor_pages.cjs && node --check electron/editor_text_scroll.js && node --check electron/editor_scroll.js && node --check electron/windows_network.cjs && node --check electron/windows_firewall.cjs && node --check electron/external_save.cjs && node --check electron/region_prepare.cjs && node --check electron/updates.cjs && node --check electron/update_prompt.js && node --check electron/window_startup.cjs && node --check electron/smsm_migrate.cjs && node --check electron/locales/ar.js",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
@@ -27,8 +27,8 @@
     "jsdom": "^24.1.3"
   },
   "build": {
-    "appId": "com.earthonion.garlictransfer",
-    "productName": "GarlicTransfer",
+    "appId": "com.smsm.saveps5",
+    "productName": "Save PS5 SMSM",
     "files": [
       "electron/**/*"
     ],
@@ -86,12 +86,14 @@
           "to": "Garlic-Firewall-Helper.bat"
         }
       ],
-      "icon": "electron/icon.png"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "installerSidebar": null
+      "installerSidebar": null,
+      "artifactName": "Save-PS5-SMSM-Setup-${version}.${ext}",
+      "shortcutName": "Save PS5 SMSM"
     },
     "mac": {
       "target": [
@@ -124,7 +126,7 @@
       "category": "Utility",
       "icon": "build/icons",
       "desktop": {
-        "Name": "GarlicTransfer",
+        "Name": "Save PS5 SMSM",
         "Comment": "PS5 save download and upload tool",
         "Terminal": "false"
       }
@@ -137,6 +139,19 @@
         "polkitd | policykit-1"
       ],
       "afterInstall": "build/linux/postinst.sh"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "L1112233DDD",
+        "repo": "save-ps5-smsm",
+        "releaseType": "release"
+      }
+    ],
+    "executableName": "GarlicTransfer"
+  },
+  "smsm": {
+    "upstream": "https://github.com/earthonion/GarlicTransfer",
+    "upstreamVersion": "0.4.20"
   }
 }

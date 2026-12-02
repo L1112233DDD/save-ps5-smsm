@@ -91,11 +91,11 @@
       const key = theme?.revision ? JSON.stringify([skin?.id, theme.revision, theme.brandName, theme.logo]) : '';
       if (key && key === brandingKey) return;
       brandingKey = key;
-      const name = theme?.brandName || skin?.name || 'Spicy Garlic';
+      const name = theme?.brandName || (!skin || skin.id === 'smsm' ? 'Save PS5 SMSM' : skin.name);
       document.title = theme?.brandName || originalTitle;
       image.alt = theme?.logo ? `${name} logo` : `${name} mascot`;
       const title = brand.querySelector('span'); title.textContent = name;
-      const subtitle = document.createElement('small'); subtitle.textContent = 'GarlicTransfer'; title.appendChild(subtitle);
+      const subtitle = document.createElement('small'); subtitle.textContent = uiText('PS5 save transfer'); title.appendChild(subtitle);
       if (classicBrand && originalClassic) {
         classicBrand.replaceChildren(...Array.from(originalClassic.childNodes, node => node.cloneNode(true)));
         if (theme?.brandName || theme?.logo) {

@@ -7,6 +7,7 @@ const { DEFAULT_JB_FIRMWARE, normalizeFirmwareLimit } = require('./console_info.
 const { normalizeProxyUrl } = require('./proxy.cjs');
 const i18n = require('./i18n.js');
 require('./locales/zh-CN.js');
+require('./locales/ar.js');
 const configPath = app.isPackaged
   ? path.join(app.getPath('userData'), 'config.ini')
   : path.join(__dirname, '..', 'config.ini');
@@ -38,8 +39,8 @@ const defaults = {
   discoveryPort: 1006,
   preferIpv6: 'auto',
   rememberPairing: true,
-  uploadDisplayName: 'GarlicTransfer',
-  uiLayout: 'chill',
+  uploadDisplayName: 'Save PS5 SMSM',
+  uiLayout: 'smsm',
   jbFirmwareLimit: DEFAULT_JB_FIRMWARE,
   uiLanguage: 'auto',
   installationId: '',
@@ -86,7 +87,7 @@ function loadSettings() {
     sourcePort: Number(stored.sourcePort || defaults.sourcePort),
     dataPort: Number(stored.dataPort || defaults.dataPort),
     discoveryPort: Number(stored.discoveryPort || defaults.discoveryPort),
-    uiLayout: /^[a-z][a-z0-9-]{0,63}$/.test(stored.uiLayout || '') ? stored.uiLayout : 'chill',
+    uiLayout: /^[a-z][a-z0-9-]{0,63}$/.test(stored.uiLayout || '') ? stored.uiLayout : 'smsm',
     uiLanguage: i18n.preference(stored.uiLanguage),
     preferIpv6: defaults.preferIpv6,
     rememberPairing: stored.rememberPairing !== 'false',
@@ -102,7 +103,7 @@ function saveSettings(settings) {
   if (!limit) throw new Error(`Enter the JB firmware limit as major.minor, for example ${DEFAULT_JB_FIRMWARE}.`);
   const lines = ['; GarlicTransfer settings'];
   for (const field of fields) {
-    const value = field === 'uiLayout' ? (/^[a-z][a-z0-9-]{0,63}$/.test(settings[field] || '') ? settings[field] : 'chill')
+    const value = field === 'uiLayout' ? (/^[a-z][a-z0-9-]{0,63}$/.test(settings[field] || '') ? settings[field] : 'smsm')
       : field === 'uiLanguage' ? i18n.preference(settings[field])
       : field === 'workerKeyRevision' ? defaults.workerKeyRevision
       : field === 'preferIpv6' ? defaults.preferIpv6

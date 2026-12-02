@@ -176,7 +176,7 @@ function options() {
     sourcePort: Number(controls.sourcePort.value || 1004),
     dataPort: Number(controls.dataPort.value || 1005),
     discoveryPort: Number(controls.discoveryPort.value || 1006),
-    uploadDisplayName: controls.uploadDisplayName.value.trim() || 'GarlicTransfer',
+    uploadDisplayName: controls.uploadDisplayName.value.trim() || 'Save PS5 SMSM',
     preferIpv6: 'auto',
     rememberPairing: controls.rememberPairing.checked,
     jbFirmwareLimit: controls.jbFirmwareLimit ? controls.jbFirmwareLimit.value.trim() : consoleInfo.DEFAULT_JB_FIRMWARE,

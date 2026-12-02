@@ -1,0 +1,173 @@
+/* Save PS5 SMSM — gold glass look, top header with tabs, Arabic RTL.
+   Loaded after style.css and cmp_skin.css; keep all SMSM styling here so
+   upstream merges rarely touch it. */
+
+:root { --smsm-gold: #ffc83d; --smsm-gold-2: #ffdf6b; --smsm-gold-3: #f0b000; --smsm-glass: rgba(32, 32, 34, .78); --smsm-line: #3a3a3d; }
+:root, body, button, input, select, textarea {
+  font-family: "Segoe UI", "Segoe UI Variable Text", Tahoma, "Noto Sans Arabic", system-ui, sans-serif;
+}
+pre, code, kbd, .mono, #log, #mySavesLog, input[type="text"][id*="Path"], #output, #assets, #metadata {
+  font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+
+/* ── Frame: header on top, page below ── */
+body {
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background: radial-gradient(1100px 520px at 85% -12%, #2a2416 0%, transparent 62%), var(--bg);
+}
+.sidebar, body[data-layout="cmp"] .sidebar {
+  width: auto;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "brand users console" "nav nav nav";
+  align-items: center;
+  gap: 12px 18px;
+  padding: 12px 16px;
+  overflow: visible;
+  background: var(--smsm-glass);
+  border: 1px solid var(--smsm-line);
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 #ffffff12, 0 18px 40px #0006;
+}
+.main, body[data-layout="cmp"] .main {
+  min-height: 0;
+  background: var(--smsm-glass);
+  border: 1px solid var(--smsm-line);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 #ffffff12;
+}
+
+/* Brand */
+.brand { grid-area: brand; padding: 0; border: 0; }
+body[data-layout="cmp"] .cmp-brand { gap: 14px; font-size: 22px; font-weight: 700; }
+.cmp-brand img { width: 62px; height: 62px; border-radius: 50%; filter: drop-shadow(0 0 14px #ffb30066); }
+.cmp-brand > span { font-size: 22px; white-space: nowrap; }
+.cmp-brand small { max-width: none; font-size: 12px; font-weight: 400; color: var(--text-2); }
+.classic-brand { font-size: 20px; }
+
+/* Tabs */
+.nav, body[data-layout="cmp"] .nav {
+  grid-area: nav;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 6px;
+  overflow-x: auto;
+  background: #0f0f10cc;
+  border: 1px solid #2c2c2e;
+  border-radius: 18px;
+}
+.nav-item, .cmp-nav-btn,
+body[data-layout="cmp"] .nav-item, body[data-layout="cmp"] .cmp-nav-btn {
+  flex: 1 1 0;
+  min-width: 112px;
+  width: auto;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.nav-item:hover, .cmp-nav-btn:hover,
+body[data-layout="cmp"] .nav-item:hover, body[data-layout="cmp"] .cmp-nav-btn:hover {
+  background: #2a2a2d; border-color: transparent; color: #fff;
+}
+.nav-item.active, body[data-layout="cmp"] .nav-item.active {
+  background: #3a3a3e;
+  border-color: var(--smsm-gold);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 0 0 1px #ffc83d33, 0 6px 18px #ffc83d1f;
+}
+.nav-divider { display: none; }
+
+/* User filter sits in the header */
+#cmpUserPanel { grid-area: users; display: flex; align-items: center; gap: 10px; justify-self: center; margin: 0; padding: 0; }
+#cmpUserPanel[hidden] { display: none; }
+#cmpUserPanel label { margin: 0; white-space: nowrap; color: var(--text-2); font-size: 12px; }
+#cmpUserPanel select { min-width: 170px; height: 38px; border-radius: 12px; }
+#cmpUserPanel p { display: none; }
+
+/* Skin is fixed to SMSM Gold; the picker stays reachable in Settings → hidden here */
+#sidebarSkinPanel { display: none; }
+
+/* Connection pill + version */
+.sidebar-footer, body[data-layout="cmp"] .sidebar-footer {
+  grid-area: console; display: flex; align-items: center; gap: 12px; margin: 0; padding: 0; border: 0;
+}
+.console-badge {
+  height: 40px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid #4a4a4e; background: #232326;
+}
+.console-badge.connected { border-color: #1f8f5f; background: #123526; }
+.console-badge.connected .status-dot { box-shadow: 0 0 10px var(--success); }
+.console-info { flex-direction: row; gap: 8px; align-items: baseline; }
+#sidebarConsoleName { font-size: 13px; }
+#sidebarConsoleDetail { font-size: 11px; max-width: 220px; }
+.version { margin: 0; font-size: 11px; direction: ltr; }
+
+/* ── Status bar ── */
+.status-bar, body[data-layout="cmp"] .status-bar { background: #161617cc; border-bottom: 1px solid var(--smsm-line); }
+
+/* ── Pages and cards ── */
+.page-header h2 { font-size: 26px; font-weight: 700; }
+.page-desc { color: #a3a3a8; }
+.card {
+  border-radius: 18px;
+  border: 1px solid var(--smsm-line);
+  background: var(--bg-card);
+}
+.card:focus-within { border-color: var(--smsm-gold); box-shadow: 0 0 0 1px #ffc83d40, 0 0 30px #ffc83d14; }
+.card h3 { color: #fff; }
+input, select { border-radius: 12px; }
+input:focus, select:focus { border-color: var(--smsm-gold); box-shadow: 0 0 0 3px #ffc83d26; }
+
+/* Buttons */
+button { border-radius: 12px; }
+.btn-primary, button.btn-primary {
+  border: none;
+  background: linear-gradient(180deg, var(--smsm-gold-2), var(--smsm-gold) 55%, var(--smsm-gold-3));
+  color: #2a1d00;
+  font-weight: 700;
+  box-shadow: 0 0 22px #ffc83d40;
+}
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffe88f, var(--smsm-gold-2) 55%, var(--smsm-gold));
+  color: #2a1d00;
+  box-shadow: 0 0 30px #ffc83d66;
+}
+.btn-primary:disabled { background: #3a3424; color: #8c8060; box-shadow: none; }
+.btn-large { border-radius: 16px; }
+.btn-large small { color: inherit; opacity: .75; }
+
+/* Tables */
+th { color: var(--smsm-gold-2); }
+tr:hover td { background: #ffc83d0d; }
+
+/* Modals */
+dialog.modal { border-radius: 20px; border: 1px solid var(--smsm-gold); background: #18181a; box-shadow: 0 30px 80px #000c, 0 0 40px #ffc83d1a; }
+
+/* ── Right-to-left fixes ── */
+[dir="rtl"] .nav-item, [dir="rtl"] .cmp-nav-btn { text-align: center; }
+[dir="rtl"] .card-toggle::before { display: inline-block; transform: scaleX(-1); }
+[dir="rtl"] input[type="text"], [dir="rtl"] input[type="url"], [dir="rtl"] input:not([type]) { text-align: right; }
+[dir="rtl"] input[inputmode], [dir="rtl"] input[spellcheck="false"], [dir="rtl"] #ipAddress, [dir="rtl"] #proxyUrl,
+[dir="rtl"] #serverUrl, [dir="rtl"] #oracleHost, [dir="rtl"] #output, [dir="rtl"] #assets, [dir="rtl"] #metadata { direction: ltr; text-align: left; }
+[dir="rtl"] pre, [dir="rtl"] #log, [dir="rtl"] #mySavesLog { direction: ltr; text-align: left; }
+[dir="rtl"] th, [dir="rtl"] td { text-align: right; }
+
+@media (max-width: 1100px) {
+  .sidebar, body[data-layout="cmp"] .sidebar { grid-template-columns: auto 1fr; grid-template-areas: "brand console" "users users" "nav nav"; }
+  #cmpUserPanel { justify-self: start; }
+  .nav-item, .cmp-nav-btn, body[data-layout="cmp"] .nav-item, body[data-layout="cmp"] .cmp-nav-btn { min-width: 96px; font-size: 13px; }
+}
