@@ -282,17 +282,3 @@ body #log, body #mySavesLog { font-size: 13px; }
 .smsm-guide-dots span { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.18); }
 .smsm-guide-dots span.done { background: rgba(255,200,60,.5); }
 .smsm-guide-dots span.on { background: #ffc83c; width: 22px; border-radius: 6px; }
-
-/* PS5 user picker (tiles, like the console's own user screen) */
-.smsm-account-label { min-width: 86px; font-size: 13.5px; font-weight: 600; color: var(--text-2, #dedee2); }
-.smsm-user-pick { flex: 1; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px; border-radius: 10px; font-size: 14px; text-align: start; }
-.smsm-user-pick-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.smsm-avatar { flex: 0 0 auto; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 14px; background: #555; }
-.smsm-user-modal { width: min(720px, 94vw); }
-.smsm-user-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 14px 0; }
-#smsmUserTiles .smsm-user-tile { display: flex !important; flex-direction: column !important; height: auto; min-height: 150px; justify-content: center; align-items: center; gap: 8px; padding: 18px 10px 14px; border-radius: 16px; border: 2px solid transparent; background: rgba(255,255,255,.05); cursor: pointer; transition: transform .12s, border-color .12s, background .12s; }
-#smsmUserTiles .smsm-user-tile:hover, #smsmUserTiles .smsm-user-tile:focus-visible { transform: translateY(-2px) scale(1.03); border-color: rgba(255,200,60,.6); background: rgba(255,255,255,.09); }
-#smsmUserTiles .smsm-user-tile.on { border-color: #ffc83c; background: rgba(255,200,60,.12); }
-.smsm-user-tile .smsm-avatar { width: 72px; height: 72px; font-size: 32px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
-.smsm-user-tile strong { font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#smsmUserTiles .smsm-user-tile small { font-size: 12.5px; color: var(--text-3, #bdbdc2); }

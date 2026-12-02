@@ -8,8 +8,7 @@
   const panel = $('smsmAccountPanel');
   if (!bridge || !panel) return;
   const select = $('smsmAccountSelect');
-  const userPick = $('smsmUserPick');
-  const userDialog = $('smsmUserDialog');
+  const userPick = $('smsmUserQuick');
   const USERS = 'smsm.ps5Users';
   const status = $('smsmAccountStatus');
   const dialog = $('smsmAccountDialog');
@@ -121,17 +120,6 @@
     }
   }
   const userLabel = user => user.name || nameOf(accountOfOwner(user.id)) || `مستخدم ${user.id}`;
-  const COLORS = ['#e0a526', '#3d8bfd', '#20c997', '#e35d6a', '#a66bff', '#fd7e14', '#0dcaf0', '#6f9a3a'];
-  function avatar(user) {
-    const span = document.createElement('span');
-    span.className = 'smsm-avatar';
-    if (!user) { span.textContent = '★'; span.style.background = '#555'; return span; }
-    const label = userLabel(user);
-    span.textContent = [...label.trim()][0]?.toUpperCase() || '?';
-    let hash = 0; for (const char of user.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-    span.style.background = COLORS[hash % COLORS.length];
-    return span;
-  }
   const PICKED = 'smsm.ps5User';
   let wanted = '';
   function picked() { try { return localStorage.getItem(PICKED) || ''; } catch { return ''; } }
@@ -149,39 +137,14 @@
   }
 
   function renderUsers() {
-    if (!userPick) return;
+    if (!userPick || document.activeElement === userPick) return;
     const id = currentUser();
-    const user = users().find(item => item.id === id);
-    userPick.replaceChildren(avatar(user), Object.assign(document.createElement('span'), { className: 'smsm-user-pick-name', textContent: user ? userLabel(user) : 'كل المستخدمين' }),
-      Object.assign(document.createElement('span'), { textContent: '▾', ariaHidden: 'true' }));
-  }
-
-  function tile(user) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'smsm-user-tile';
-    if ((user?.id || '') === currentUser()) button.classList.add('on');
-    const name = document.createElement('strong');
-    name.textContent = user ? userLabel(user) : 'كل المستخدمين';
-    const detail = document.createElement('small');
-    const account = user && accountOfOwner(user.id);
-    detail.textContent = user ? (account && nameOf(account) && nameOf(account) !== name.textContent ? `الحساب: ${nameOf(account)}` : user.id) : 'كل التخزينات';
-    if (detail.textContent === user?.id) detail.dir = 'ltr';
-    button.append(avatar(user), name, detail);
-    button.addEventListener('click', () => pickUser(user?.id || ''));
-    return button;
-  }
-
-  function openUsers() {
-    const list = users();
-    $('smsmUserTiles').replaceChildren(tile(null), ...list.map(tile));
-    $('smsmUserEmpty').hidden = list.length > 0;
-    if (!userDialog.open) userDialog.showModal();
-    $('smsmUserTiles').querySelector('.on')?.focus();
+    const all = new Option('كل المستخدمين', '');
+    userPick.replaceChildren(all, ...users().map(user => new Option(userLabel(user), user.id)));
+    userPick.value = [...userPick.options].some(option => option.value === id) ? id : '';
   }
 
   function pickUser(id) {
-    if (userDialog.open) userDialog.close();
     try { localStorage.setItem(PICKED, id); } catch {}
     // From the console or settings page, jump to where the saves are listed.
     if (!['download', 'upload', 'library'].includes(currentPage())) {
@@ -235,8 +198,7 @@
     finally { select.disabled = false; }
   });
 
-  userPick?.addEventListener('click', openUsers);
-  $('smsmUserClose')?.addEventListener('click', () => userDialog.close());
+  userPick?.addEventListener('change', () => { pickUser(userPick.value); userPick.blur(); });
 
   for (const control of [$('localUserSelect'), $('cmpUserSelect')]) {
     if (!control) continue;
