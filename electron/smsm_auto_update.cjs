@@ -16,7 +16,9 @@ if ($Installer -like '*.msi') {
   Start-Process -FilePath $Installer -ArgumentList @('/S') -Wait
 }
 Start-Sleep -Seconds 1
-if (Test-Path -LiteralPath $App) { Start-Process -FilePath $App }
+Start-Sleep -Seconds 2
+$running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $App }
+if (-not $running -and (Test-Path -LiteralPath $App)) { Start-Process -FilePath $App }
 Remove-Item -LiteralPath $Installer -Force -ErrorAction SilentlyContinue
 `;
 

@@ -593,6 +593,18 @@ async function loadInterface(language, page) {
   }
 }
 
+// Save PS5 SMSM: only one copy of the app (the installer and the updater may both start it).
+if (app.isPackaged && !app.requestSingleInstanceLock()) {
+  app.exit(0);
+} else {
+  app.on('second-instance', () => {
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  });
+}
+
 app.whenReady().then(() => {
   let startup;
   try {
