@@ -4,6 +4,7 @@ const { resolveMetadata, readManifestEntry, localSaveFile } = require('./downloa
 const { metadataPath, otherDataPath } = require('./folder_paths.js');
 const { app, BrowserWindow, ipcMain, dialog, shell, protocol } = require('electron');
 require('./smsm_migrate.cjs').migrateFromGarlicTransfer(app);
+require('./smsm_path_repair.cjs').useUtf8Python();
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -126,6 +127,12 @@ function stopActive() {
 
 // Keep the storage choice stable during transfers; changes apply on restart.
 const rememberPairing = loadSettings()?.rememberPairing !== false;
+// Save PS5 SMSM: bring back console files an older version wrote into a garbled Arabic folder name.
+try {
+  const smsmSettings = loadSettings();
+  const { repairGarbledFolders } = require('./smsm_path_repair.cjs');
+  for (const folder of new Set([smsmSettings.output, smsmSettings.assets].filter(Boolean))) repairGarbledFolders(folder, console.log);
+} catch (error) { console.warn('[smsm] folder repair skipped:', error.message); }
 let pairingSessionDirectory;
 
 function pairingSessionRoot() {
