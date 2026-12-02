@@ -269,3 +269,16 @@ body #log, body #mySavesLog { font-size: 13px; }
 #smsmReadyAccountRow { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
 #smsmReadyAccountRow[hidden] { display: none; }
 @media (max-width: 1100px) { .smsm-account-panel { justify-self: start; } }
+
+/* Step-by-step guide */
+.smsm-guide-btn { height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13.5px; white-space: nowrap; }
+.smsm-guide-modal { width: min(560px, 92vw); }
+.smsm-guide-modal h2 { margin: 6px 0 12px; font-size: 20px; }
+.smsm-guide-body { margin: 0 0 14px; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 9px; font-size: 15.5px; line-height: 1.7; }
+.smsm-guide-action { width: 100%; min-height: 42px; font-size: 15px; margin-bottom: 12px; }
+.smsm-guide-action[hidden] { display: none; }
+.smsm-guide-hide { font-size: 13.5px; color: var(--text-3, #bdbdc2); margin-bottom: 6px; }
+.smsm-guide-dots { display: flex; gap: 6px; justify-content: center; }
+.smsm-guide-dots span { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.18); }
+.smsm-guide-dots span.done { background: rgba(255,200,60,.5); }
+.smsm-guide-dots span.on { background: #ffc83c; width: 22px; border-radius: 6px; }
