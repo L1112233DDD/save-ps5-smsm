@@ -72,6 +72,29 @@
   const hasOption = (control, id) => Boolean(control && [...control.options].some(option => option.value === id));
   function currentPage() { return document.querySelector('.nav-item.active')?.dataset.page || ''; }
 
+  // Every user saved in the PlayStation's info file (Transfer-Metadata/metadata.db) of each downloaded console.
+  let fromConsole = [];
+  let loadingConsole = null;
+  function loadConsoleUsers() {
+    if (loadingConsole || !window.saveTransfer?.users || typeof localProfiles === 'undefined' || !Array.isArray(localProfiles)) return loadingConsole;
+    loadingConsole = (async () => {
+      const found = [];
+      for (const profile of localProfiles) {
+        if (!profile?.path || !window.transferFolders?.metadataPath) continue;
+        try { found.push(...await window.saveTransfer.users(window.transferFolders.metadataPath(profile.path, 'metadata.db'))); } catch {}
+      }
+      const before = fromConsole.length;
+      if (found.length) fromConsole = found;
+      if (found.length !== before) { renderUsers(); refreshFilters(); }
+    })().finally(() => { setTimeout(() => { loadingConsole = null; }, 5000); });
+    return loadingConsole;
+  }
+  // Ask the original filter to rebuild so it includes every PlayStation user.
+  function refreshFilters() {
+    try { if (typeof cmpLayout !== 'undefined') cmpLayout.setPage?.(currentPage()); } catch {}
+    enforce();
+  }
+
   // PS5 users (console profiles): gathered from the console, the library and earlier runs.
   function users() {
     const map = new Map();
@@ -84,12 +107,13 @@
       map.set(id, { id, name: clean || previous?.name || '', accountId: accountId || previous?.accountId || '' });
     };
     try { for (const user of JSON.parse(localStorage.getItem(USERS) || '[]')) add(user.id, user.name, user.accountId); } catch {}
+    for (const user of fromConsole) add(user.id, user.name, user.accountId);
     try { for (const user of (typeof availableUsers !== 'undefined' && Array.isArray(availableUsers) ? availableUsers : [])) add(user.id, user.name, user.accountId); } catch {}
     try { for (const user of (typeof cmpLocalUsers !== 'undefined' && Array.isArray(cmpLocalUsers) ? cmpLocalUsers : [])) add(user.id, user.name, user.accountId); } catch {}
     for (const option of $('localUserSelect')?.options || []) if (option.value) add(option.value, /^(.+) \(/.exec(option.textContent)?.[1]);
     for (const option of $('cmpUserSelect')?.options || []) if (option.value) add(option.value, /^(.+) · /.exec(option.textContent)?.[1]);
     const list = [...map.values()];
-    try { localStorage.setItem(USERS, JSON.stringify(list.slice(0, 32))); } catch {}
+    try { localStorage.setItem(USERS, JSON.stringify(list.slice(0, 64))); } catch {}
     for (const user of list) if (user.accountId) link(user.accountId, user.id);
     scheduleSync(list);
     return list;
@@ -121,43 +145,70 @@
   }
   const userLabel = user => user.name || nameOf(accountOfOwner(user.id)) || `مستخدم ${user.id}`;
   const PICKED = 'smsm.ps5User';
-  let wanted = '';
   function picked() { try { return localStorage.getItem(PICKED) || ''; } catch { return ''; } }
-  function currentUser() {
-    const source = filterSelect();
-    if (source?.value) return source.value;
-    return hasOption(source, picked()) ? '' : picked();
+  // The user the whole app follows: the one picked, else the selected account's user, else the first one.
+  function preferred(list = users()) {
+    const ids = list.map(user => user.id);
+    if (ids.includes(picked())) return picked();
+    const owner = !state.useCurrent && state.selectedId ? ownerOf(state.selectedId) : '';
+    if (ids.includes(owner)) return owner;
+    // Otherwise the first user that already has saves on this PC.
+    const withSaves = [...($('localUserSelect')?.options || [])].map(option => option.value).find(id => id && ids.includes(id));
+    return withSaves || ids[0] || '';
   }
-  // Apply the picked user to the original filter as soon as that user shows up in it.
-  function applyWanted() {
+  function currentUser() { return preferred(); }
+  let settled = '';
+  // Keep the original filter (and, on the local files page, its user list) on the preferred user.
+  function enforce() {
+    const target = preferred();
     const source = filterSelect();
-    if (!wanted || !source || source.disabled || !hasOption(source, wanted)) return;
-    const id = wanted; wanted = '';
-    if (source.value !== id) { source.value = id; source.dispatchEvent(new Event('change')); }
+    if (!target || !source || source.disabled) return;
+    const page = currentPage();
+    if (page === 'library') {
+      const local = $('localUserSelect');
+      if (local && !hasOption(local, target)) {
+        const user = users().find(item => item.id === target);
+        local.append(new Option(user ? userLabel(user) : target, target));
+      }
+    }
+    if (!hasOption(source, target) || source.value === target) return;
+    const key = `${page}:${target}`;
+    if (settled === key) return;
+    settled = key;
+    setTimeout(() => { if (settled === key) settled = ''; }, 2000);
+    source.value = target;
+    source.dispatchEvent(new Event('change'));
   }
+  const applyWanted = enforce;
 
   function renderUsers() {
     if (!userPick || document.activeElement === userPick) return;
     const id = currentUser();
-    const all = new Option('كل المستخدمين', '');
-    userPick.replaceChildren(all, ...users().map(user => new Option(userLabel(user), user.id)));
-    userPick.value = [...userPick.options].some(option => option.value === id) ? id : '';
+    const list = users();
+    if (!list.length) {
+      const empty = new Option('دوّر على البلايستيشن عشان تطلع الحسابات', '');
+      empty.disabled = true;
+      userPick.replaceChildren(empty);
+      userPick.value = '';
+      return;
+    }
+    userPick.replaceChildren(...list.map(user => new Option(userLabel(user), user.id)));
+    userPick.value = id;
   }
 
   function pickUser(id) {
+    if (!id) return;
     try { localStorage.setItem(PICKED, id); } catch {}
+    settled = '';
     // From the console or settings page, jump to where the saves are listed.
     if (!['download', 'upload', 'library'].includes(currentPage())) {
-      const fromConsole = typeof availableUsers !== 'undefined' && Array.isArray(availableUsers) && availableUsers.length;
-      document.querySelector(`.nav-item[data-page="${fromConsole ? 'download' : 'library'}"]`)?.click();
+      const fromConsolePage = typeof availableUsers !== 'undefined' && Array.isArray(availableUsers) && availableUsers.length;
+      document.querySelector(`.nav-item[data-page="${fromConsolePage ? 'download' : 'library'}"]`)?.click();
     }
-    const source = filterSelect();
-    if (source && !id && source.value && !source.disabled) { source.value = ''; source.dispatchEvent(new Event('change')); }
-    wanted = id;
-    applyWanted();
-    setTimeout(() => { applyWanted(); renderUsers(); }, 400);
+    enforce();
+    setTimeout(() => { enforce(); renderUsers(); }, 400);
     const upload = $('userSelect');
-    const match = id && upload && [...upload.options].find(option => option.value.toLowerCase() === id);
+    const match = upload && [...upload.options].find(option => option.value.toLowerCase() === id);
     if (match) { upload.value = match.value; upload.dispatchEvent(new Event('change')); }
     const account = accountOfOwner(id);
     if (account && state.accounts.some(item => item.id === account) && select.value !== account) {
@@ -206,7 +257,7 @@
     control.addEventListener('change', () => setTimeout(renderUsers, 0));
   }
   // Each page keeps its own filter, so refresh the button when the page changes.
-  document.addEventListener('click', event => { if (event.target.closest?.('.nav-item')) setTimeout(() => { if (wanted) applyWanted(); renderUsers(); }, 50); });
+  document.addEventListener('click', event => { if (event.target.closest?.('.nav-item')) { settled = ''; setTimeout(() => { loadConsoleUsers(); refreshFilters(); renderUsers(); }, 50); } });
 
 
   function openDialog(id = '') {
@@ -266,7 +317,10 @@
     ownerOf,
     learn,
     reload: load,
+    consoleUsers: () => users().map(user => ({ id: user.id, name: userLabel(user) })),
   };
   window.SmsmAccounts = api;
   load();
+  setTimeout(loadConsoleUsers, 1500);
+  setTimeout(loadConsoleUsers, 6000);
 })();

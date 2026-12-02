@@ -356,7 +356,10 @@
       const local = page === 'library';
       const entries = local ? (libraryData?.entries || []) : remoteEntries;
       const candidates = local ? (libraryData?.users || []) : users;
-      const owners = new Map(candidates.map((user) => [String(user.id).toLowerCase(), user.name]));
+      // Save PS5 SMSM: every user of the PlayStation, even ones without saves here.
+      let extra = [];
+      try { extra = (typeof window === 'object' && window.SmsmAccounts?.consoleUsers?.()) || []; } catch { extra = []; }
+      const owners = new Map([...extra, ...candidates].map((user) => [String(user.id).toLowerCase(), user.name]));
       for (const entry of entries) if (entry.owner && entry.owner !== 'external') owners.set(String(entry.owner).toLowerCase(), owners.get(String(entry.owner).toLowerCase()) || entry.owner);
       const all = document.createElement('option'); all.value = ''; all.textContent = uiText('All users');
       filter.replaceChildren(all);
