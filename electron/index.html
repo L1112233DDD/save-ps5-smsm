@@ -252,6 +252,17 @@
               <h2>Browse Saves</h2>
               <p class="page-desc">Pick a console profile and choose a title.</p>
             </div>
+            <section id="smsmReadyCard" class="card smsm-ready-card" data-i18n-skip>
+              <h3>إضافة تخزينة جاهزة</h3>
+              <p class="hint">عندك تخزينة معدّلة جاهزة (مثل تخزينة بلاتينيوم)؟ حطها هنا كاملة مثل ما وصلتك، والبرنامج يفرزها ويربطها بحسابك ويجهزها للرفع.</p>
+              <div id="smsmReadyDrop" class="smsm-ready-drop">
+                <span class="smsm-ready-drop-text">اسحب ملف التخزينة أو مجلدها وأفلته هنا</span>
+                <div class="button-row">
+                  <button id="smsmReadyZipBtn" class="btn-primary" type="button">اختر ملف مضغوط</button>
+                  <button id="smsmReadyFolderBtn" class="secondary" type="button">اختر مجلد</button>
+                </div>
+              </div>
+            </section>
             <section class="card">
               <div class="section-heading">
                 <div class="profile-selectors">
@@ -623,6 +634,30 @@
       </div>
     </form>
   </dialog>
+  <dialog id="smsmReadyDialog" class="modal smsm-ready-modal" data-i18n-skip aria-labelledby="smsmReadyHeading">
+    <h2 id="smsmReadyHeading">إضافة تخزينة جاهزة</h2>
+    <div id="smsmReadyPlanBox">
+      <p>اللعبة: <strong id="smsmReadyGame"></strong></p>
+      <p>هذا اللي بسويه:</p>
+      <ol class="smsm-ready-steps">
+        <li>آخذ ملف المنطقة ورقم حسابك من تخزينتك الأصلية.</li>
+        <li>أربط كل تخزينة بحسابك وأشفّرها وحدة وحدة.</li>
+        <li>آخذ نسخة احتياطية من تخزيناتك القديمة قبل ما أبدّلها.</li>
+        <li>أحطها في قائمة الرفع عشان ترفعها للبلايستيشن.</li>
+      </ol>
+      <p>التخزينات اللي لقيتها:</p>
+      <ul id="smsmReadyList" class="smsm-ready-list"></ul>
+      <div id="smsmReadyWarnings" class="smsm-ready-warning" hidden></div>
+      <label id="smsmReadyTargetRow" hidden>لأي مستخدم؟ <select id="smsmReadyTarget"></select></label>
+      <p class="modal-hint">يحتاج إنترنت، وكل تخزينة تاخذ دقيقة أو أكثر.</p>
+    </div>
+    <p id="smsmReadyResult" class="smsm-ready-done" hidden></p>
+    <div class="modal-actions">
+      <button id="smsmReadyStart" class="btn-primary" type="button">ابدأ</button>
+      <button id="smsmReadyGoUpload" class="btn-primary" type="button" hidden>روح للرفع</button>
+      <button id="smsmReadyClose" type="button">إلغاء</button>
+    </div>
+  </dialog>
   <dialog id="powerModal" class="modal">
     <h2>Console action required</h2>
     <p>Navigate to the home screen then press the power until it beeps then release</p>
@@ -693,5 +728,7 @@
   <script src="editor_text_scroll.js"></script>
   <script src="editor_scroll.js"></script>
   <script src="my_saves.js"></script>
+  <script src="smsm_ready_save.js"></script>
+  <script src="smsm_help.js"></script>
 </body>
 </html>

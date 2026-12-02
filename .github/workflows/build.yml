@@ -59,11 +59,13 @@ jobs:
           & $python -c "import poc.dt_discovery, poc.dt_pair, poc.dt_backend; print('Backend imports OK')"
           if (-not (Test-Path "$env:TEMP\smoke-install\GarlicTransfer.exe")) { throw 'App executable missing' }
           if (-not (Test-Path "$env:TEMP\smoke-install\Garlic-Firewall-Helper.bat")) { throw 'Firewall helper missing' }
+          if (-not (Get-ChildItem dist/Save-PS5-SMSM-Setup-*.msi)) { throw 'MSI installer missing' }
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: |
             dist/*.exe
+            dist/*.msi
             dist/*.blockmap
             dist/latest.yml
 

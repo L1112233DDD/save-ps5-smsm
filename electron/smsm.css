@@ -171,3 +171,45 @@ dialog.modal { border-radius: 20px; border: 1px solid var(--smsm-gold); backgrou
   #cmpUserPanel { justify-self: start; }
   .nav-item, .cmp-nav-btn, body[data-layout="cmp"] .nav-item, body[data-layout="cmp"] .cmp-nav-btn { min-width: 96px; font-size: 13px; }
 }
+
+/* ── SMSM: simple mode, ⓘ help, ready-made save ── */
+body.smsm-simple .smsm-advanced { display: none !important; }
+
+.smsm-info {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 17px; height: 17px; margin-inline: 6px; flex: 0 0 auto;
+  border-radius: 50%; border: 1px solid var(--accent, #d4a537);
+  color: var(--accent, #d4a537); background: transparent;
+  font: italic 700 11px/1 Georgia, 'Times New Roman', serif;
+  cursor: help; vertical-align: middle; user-select: none;
+  opacity: .85; transition: background .15s, color .15s, opacity .15s;
+}
+.smsm-info:hover, .smsm-info:focus-visible { opacity: 1; background: var(--accent, #d4a537); color: #111; outline: none; }
+.nav-item .smsm-info { width: 15px; height: 15px; font-size: 10px; margin-inline-start: 6px; }
+.smsm-help-bubble {
+  position: fixed; z-index: 10000; padding: 10px 13px; border-radius: 10px;
+  background: #1b1810; color: #f4ead2; border: 1px solid var(--accent, #d4a537);
+  box-shadow: 0 8px 28px rgba(0,0,0,.5); font-size: 13.5px; line-height: 1.7;
+  font-family: 'Segoe UI', Tahoma, sans-serif; text-align: right; pointer-events: auto;
+}
+
+.smsm-mode-card .checkbox { font-weight: 600; }
+
+.smsm-ready-card { border: 1px solid color-mix(in srgb, var(--accent, #d4a537) 55%, transparent); }
+.smsm-ready-card h3 { margin: 0 0 6px; color: var(--accent, #d4a537); }
+.smsm-ready-drop {
+  margin-top: 12px; padding: 18px; border: 2px dashed color-mix(in srgb, var(--accent, #d4a537) 50%, transparent);
+  border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  transition: background .15s, border-color .15s;
+}
+.smsm-ready-drop.drag-active { background: color-mix(in srgb, var(--accent, #d4a537) 14%, transparent); border-color: var(--accent, #d4a537); }
+.smsm-ready-drop-text { color: var(--text-2, #bbb); font-size: 14px; }
+.smsm-ready-drop .button-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+
+.smsm-ready-modal { max-width: 560px; text-align: right; }
+.smsm-ready-modal ol, .smsm-ready-modal ul { padding-inline-start: 22px; padding-left: 0; line-height: 1.8; font-size: 14px; }
+.smsm-ready-list li bdi { font-family: Consolas, monospace; font-size: 12.5px; direction: ltr; }
+.smsm-ready-warning { padding: 10px 12px; border-radius: 10px; background: rgba(214, 140, 30, .15); border: 1px solid rgba(214, 140, 30, .55); }
+.smsm-ready-warning p { margin: 4px 0; }
+.smsm-ready-done { font-size: 15px; color: #e9d9a8; }
+.smsm-ready-modal label select { margin-inline-start: 8px; }

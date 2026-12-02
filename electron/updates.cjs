@@ -61,7 +61,8 @@ function systemArch(platform) {
 // Function = Release Download
 function releaseAsset(release, platform, arch, latestVersion) {
   const extensions = {
-    win32: [/\.exe$/i, /\.msi$/i, /\.zip$/i],
+    // Save PS5 SMSM: the .msi works on Windows builds where the NSIS .exe crashes.
+    win32: [/\.msi$/i, /\.exe$/i, /\.zip$/i],
     darwin: [/\.dmg$/i, /\.pkg$/i, /\.zip$/i],
     linux: [/\.AppImage$/i, /\.tar\.gz$/i, /\.zip$/i],
   }[platform];

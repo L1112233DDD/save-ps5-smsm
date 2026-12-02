@@ -1028,6 +1028,12 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
 
   ipcMain.handle('save-editor:job', (event, options) => saveOperation(event, signal =>
     runSaveJob(jobOptions(event, options, signal))));
+
+  // Save PS5 SMSM: add a ready-made save.
+  require('./smsm_ready_save.cjs').registerReadySave({
+    ipcMain, dialog, pcStore, temporaryStore, saveOperation, jobOptions, runSaveJob, titleName,
+    zip: (signal, command, ...files) => runZip(python, resourceRoot, workDir, command, ...files, { signal }),
+  });
 }
 
 module.exports = {

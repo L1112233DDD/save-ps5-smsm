@@ -1,0 +1,49 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { buildPlan } = require('../electron/smsm_ready_save.cjs');
+
+function tree(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'smsm-ready-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (relative, data = 'x') => {
+    const file = path.join(root, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, data);
+  };
+  return { root, write };
+}
+const inventory = files => ({ entries: [{ id: 'me/PPSA01547', title: 'PPSA01547', owner: 'me', files: files.map(file => ({ file, size: 1 })) }] });
+const noZip = async () => { throw new Error('no zip expected'); };
+
+test('encrypted pieces are found, the game comes from the folder name, the current-save file goes last', async t => {
+  const { root, write } = tree(t);
+  write('Grand Theft Auto VI -PPSA01547/sdimg_sce_sdmemory');
+  write('Grand Theft Auto VI -PPSA01547/sdimg_SAVEDATASARC0000');
+  write('Grand Theft Auto VI -PPSA01547/readme.txt');
+  write('Grand Theft Auto VI -PPSA01547/sdimg_empty', '');
+  const plan = await buildPlan(root, inventory(['sdimg_SAVEDATASARC0000']), { extractZip: noZip });
+  assert.equal(plan.titleId, 'PPSA01547');
+  assert.deepEqual(plan.items.map(item => item.name), ['sdimg_SAVEDATASARC0000', 'sdimg_sce_sdmemory']);
+  assert.equal(plan.hasMemory, true);
+  assert.deepEqual(plan.warnings, []);
+});
+
+test('the game is guessed from the user\'s own save names and a missing current-save file warns', async t => {
+  const { root, write } = tree(t);
+  write('pack/sdimg_SAVEDATASARC0001');
+  const plan = await buildPlan(root, inventory(['sdimg_SAVEDATASARC0001']), { extractZip: noZip });
+  assert.equal(plan.titleId, 'PPSA01547');
+  assert.equal(plan.hasMemory, false);
+  assert.equal(plan.warnings.length, 1);
+});
+
+test('without the user\'s original save for that game, the plan explains what to do', async t => {
+  const { root, write } = tree(t);
+  write('PPSA99999/sdimg_SAVEDATA0');
+  await assert.rejects(buildPlan(root, inventory(['x']), { extractZip: noZip }), /PPSA99999/);
+  const empty = tree(t);
+  await assert.rejects(buildPlan(empty.root, inventory(['x']), { extractZip: noZip }), /ما لقيت/);
+});
