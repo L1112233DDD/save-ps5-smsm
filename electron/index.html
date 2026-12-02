@@ -22,21 +22,6 @@
       <div class="nav-divider"></div>
       <button class="nav-item" data-page="settings" type="button">Settings</button>
     </nav>
-    <div id="smsmAccountPanel" class="smsm-account-panel" data-i18n-skip>
-      <div class="smsm-account-row">
-      <label for="smsmAccountSelect">الحساب</label>
-      <select id="smsmAccountSelect" aria-label="اختر الحساب"></select>
-      <div class="smsm-account-actions">
-        <button id="smsmAccountAdd" type="button" title="تضيف حساب جديد باسم سهل مثل «حساب أخوي»">+ إضافة حساب</button>
-        <button id="smsmAccountEdit" type="button" title="تغيّر اسم الحساب أو تحذفه" disabled>تعديل</button>
-      </div>
-      </div>
-      <div class="smsm-account-row">
-      <label for="smsmUserQuick">المستخدم</label>
-      <select id="smsmUserQuick" aria-label="اختر مستخدم البلايستيشن" title="اختر مستخدم البلايستيشن وتطلع لك تخزيناته"><option value="">كل المستخدمين</option></select>
-      </div>
-      <p id="smsmAccountStatus" class="smsm-account-status" role="status"></p>
-    </div>
     <div id="cmpUserPanel" class="cmp-only cmp-user-panel">
       <label for="cmpUserSelect">USER · source saves</label>
       <select id="cmpUserSelect" aria-label="Filter source saves by user"><option value="">All users</option></select>
@@ -81,6 +66,21 @@
       <label class="cmp-worker"><input id="cmpWorker" type="checkbox"> Use GarlicWorker</label>
       <button id="cmpConnectionSettings" type="button">Connection settings</button>
       <button id="cmpViewLog" type="button">View log</button>
+    </div>
+    <div id="smsmAccountPanel" class="smsm-account-panel" data-i18n-skip>
+      <div class="smsm-account-row">
+      <label for="smsmAccountSelect">الحساب</label>
+      <select id="smsmAccountSelect" aria-label="اختر الحساب"></select>
+      <div class="smsm-account-actions">
+        <button id="smsmAccountAdd" type="button" title="تضيف حساب جديد باسم سهل مثل «حساب أخوي»">+ إضافة حساب</button>
+        <button id="smsmAccountEdit" type="button" title="تغيّر اسم الحساب أو تحذفه" disabled>تعديل</button>
+      </div>
+      </div>
+      <div class="smsm-account-row">
+      <label for="smsmUserQuick">المستخدم</label>
+      <select id="smsmUserQuick" aria-label="اختر مستخدم البلايستيشن" title="اختر مستخدم البلايستيشن وتطلع لك تخزيناته"><option value="">كل المستخدمين</option></select>
+      </div>
+      <p id="smsmAccountStatus" class="smsm-account-status" role="status"></p>
     </div>
     <div class="page-scroll">
 

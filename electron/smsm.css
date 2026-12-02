@@ -477,3 +477,19 @@ body[data-layout] .smsm-account-panel { align-self: center; }
 body[data-layout] .sidebar-footer { justify-self: end; }
 body[data-layout] .nav { align-self: center; }
 body[data-layout] .nav-item, body[data-layout] .cmp-nav-btn { min-width: 0; padding: 0 10px; }
+
+/* 1.1.23 — الحساب والمستخدم تحت، فوق محتوى الصفحة (عند «البحث عن أجهزة البلايستيشن») */
+body[data-layout] .sidebar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand console" "nav nav"; }
+body[data-layout] .nav-item, body[data-layout] .cmp-nav-btn { min-width: 112px; padding: 0 14px; }
+.main > .smsm-account-panel, body[data-layout] .main > .smsm-account-panel {
+  flex: 0 0 auto; align-self: stretch; justify-self: auto;
+  margin: 12px 20px 0; padding: 10px 14px; border-radius: 14px; border: 1px solid #2c2c2f;
+  background: linear-gradient(180deg, var(--smsm-surface-2), var(--smsm-surface));
+}
+body[data-layout] .main > .smsm-account-panel .smsm-account-row,
+body[data-layout] .main > .smsm-account-panel .smsm-account-row:first-child { grid-template-columns: 90px minmax(200px, 320px) auto auto; justify-content: start; }
+body[data-layout] .main > .smsm-account-panel .smsm-account-row > select { width: 100%; }
+@media (max-width: 1100px) {
+  body[data-layout] .sidebar { grid-template-areas: "brand console" "nav nav"; }
+  body[data-layout] .main > .smsm-account-panel { margin: 10px 14px 0; }
+}
