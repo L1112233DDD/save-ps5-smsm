@@ -156,7 +156,7 @@ test('v2 applies the shared layout and branding, then a v1 skin restores the ori
   await f.api.apply('alpha');
   assert.equal(f.modes.at(-1), true);
   assert.equal(f.document.querySelector('[data-ui-theme-host]'), null);
-  assert.equal(f.document.querySelector('.classic-brand').textContent, 'GarlicTransfer');
+  assert.equal(f.document.querySelector('.classic-brand').textContent, 'Save PS5 SMSM');
   assert.equal(f.document.title, title);
   assert.equal(f.document.querySelector('.main #settingsPage'), settings);
 });

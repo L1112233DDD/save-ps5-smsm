@@ -202,7 +202,7 @@ test('latest reload wins and older failures cannot overwrite its status', async 
     button.click(); button.click();
     pending[3].resolve(catalog); await tick();
     pending[2].resolve({ skins: [], warnings: [] }); await tick();
-    assert.equal(document.getElementById('uiLayout').options.length, 6);
+    assert.equal(document.getElementById('uiLayout').options.length, 7);
   } finally { dom.window.close(); }
 });
 
