@@ -32,8 +32,8 @@
       </div>
       </div>
       <div class="smsm-account-row">
-      <label for="smsmUserQuick">تخزينات مين؟</label>
-      <select id="smsmUserQuick" aria-label="اختر المستخدم"><option value="">كل المستخدمين</option></select>
+      <span class="smsm-account-label">المستخدم</span>
+      <button id="smsmUserPick" class="smsm-user-pick" type="button" title="اختر مستخدم البلايستيشن وتطلع لك تخزيناته"><span class="smsm-avatar">؟</span><span class="smsm-user-pick-name">كل المستخدمين</span><span aria-hidden="true">▾</span></button>
       </div>
       <p id="smsmAccountStatus" class="smsm-account-status" role="status"></p>
     </div>
@@ -679,6 +679,13 @@
       <button id="smsmReadyGoUpload" class="btn-primary" type="button" hidden>روح للرفع</button>
       <button id="smsmReadyClose" type="button">إلغاء</button>
     </div>
+  </dialog>
+  <dialog id="smsmUserDialog" class="modal smsm-user-modal" data-i18n-skip aria-labelledby="smsmUserHeading">
+    <h2 id="smsmUserHeading">مين يلعب؟</h2>
+    <p class="modal-hint">اختر حساب البلايستيشن وتطلع لك تخزيناته على طول.</p>
+    <div id="smsmUserTiles" class="smsm-user-tiles"></div>
+    <p id="smsmUserEmpty" class="modal-hint" hidden>ما فيه حسابات للحين. دوّر على البلايستيشن ونزّل تخزيناتك مرة، وتطلع لك حساباته هنا.</p>
+    <div class="modal-actions"><button id="smsmUserClose" type="button">سكّر</button></div>
   </dialog>
   <dialog id="smsmAccountDialog" class="modal smsm-account-modal" data-i18n-skip aria-labelledby="smsmAccountHeading">
     <form id="smsmAccountForm" method="dialog">

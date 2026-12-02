@@ -8,7 +8,9 @@
   const panel = $('smsmAccountPanel');
   if (!bridge || !panel) return;
   const select = $('smsmAccountSelect');
-  const userSelect = $('smsmUserQuick');
+  const userPick = $('smsmUserPick');
+  const userDialog = $('smsmUserDialog');
+  const USERS = 'smsm.ps5Users';
   const status = $('smsmAccountStatus');
   const dialog = $('smsmAccountDialog');
   const nameInput = $('smsmAccountName');
@@ -63,17 +65,101 @@
     document.dispatchEvent(new CustomEvent('smsm-accounts-changed', { detail: api.get() }));
   }
 
-  // Mirror the library "user" filter so switching takes one click from anywhere.
-  function renderUsers() {
+  // PS5 users (console profiles): gathered from the console, the library and earlier runs.
+  function users() {
+    const map = new Map();
+    const add = (value, name) => {
+      const id = String(value || '').toLowerCase();
+      if (!id || id === 'unassigned') return;
+      const clean = name && String(name).toLowerCase() !== id ? String(name) : '';
+      if (!map.has(id) || clean) map.set(id, { id, name: clean || map.get(id)?.name || '' });
+    };
+    try { for (const user of JSON.parse(localStorage.getItem(USERS) || '[]')) add(user.id, user.name); } catch {}
+    try { for (const user of (typeof availableUsers !== 'undefined' && Array.isArray(availableUsers) ? availableUsers : [])) add(user.id, user.name); } catch {}
+    try { for (const user of (typeof cmpLocalUsers !== 'undefined' && Array.isArray(cmpLocalUsers) ? cmpLocalUsers : [])) add(user.id, user.name); } catch {}
+    for (const option of $('localUserSelect')?.options || []) if (option.value) add(option.value, /^(.+) \(/.exec(option.textContent)?.[1]);
+    const list = [...map.values()];
+    try { localStorage.setItem(USERS, JSON.stringify(list.slice(0, 32))); } catch {}
+    return list;
+  }
+  const userLabel = user => user.name || nameOf(accountOfOwner(user.id)) || `مستخدم ${user.id}`;
+  const COLORS = ['#e0a526', '#3d8bfd', '#20c997', '#e35d6a', '#a66bff', '#fd7e14', '#0dcaf0', '#6f9a3a'];
+  function avatar(user) {
+    const span = document.createElement('span');
+    span.className = 'smsm-avatar';
+    if (!user) { span.textContent = '★'; span.style.background = '#555'; return span; }
+    const label = userLabel(user);
+    span.textContent = [...label.trim()][0]?.toUpperCase() || '?';
+    let hash = 0; for (const char of user.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    span.style.background = COLORS[hash % COLORS.length];
+    return span;
+  }
+  const PICKED = 'smsm.ps5User';
+  let wanted = '';
+  function picked() { try { return localStorage.getItem(PICKED) || ''; } catch { return ''; } }
+  function currentUser() {
     const source = $('localUserSelect');
-    if (!source || !userSelect) return;
-    const items = [...source.options].map(option => {
-      const account = option.value ? accountOfOwner(option.value) : '';
-      const name = account && nameOf(account);
-      return new Option(option.value ? (name ? `${name} (${option.value})` : option.textContent) : 'كل المستخدمين', option.value);
-    });
-    userSelect.replaceChildren(...items);
-    userSelect.value = source.value;
+    return source?.value || (source && [...source.options].some(option => option.value === picked()) ? '' : picked());
+  }
+  // Apply the picked user to the library filter as soon as that user shows up there.
+  function applyWanted() {
+    const source = $('localUserSelect');
+    if (!wanted || !source || source.disabled || ![...source.options].some(option => option.value === wanted)) return;
+    const id = wanted; wanted = '';
+    if (source.value !== id) { source.value = id; source.dispatchEvent(new Event('change')); }
+  }
+
+  function renderUsers() {
+    if (!userPick) return;
+    const id = currentUser();
+    const user = users().find(item => item.id === id);
+    userPick.replaceChildren(avatar(user), Object.assign(document.createElement('span'), { className: 'smsm-user-pick-name', textContent: user ? userLabel(user) : 'كل المستخدمين' }),
+      Object.assign(document.createElement('span'), { textContent: '▾', ariaHidden: 'true' }));
+  }
+
+  function tile(user) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'smsm-user-tile';
+    if ((user?.id || '') === currentUser()) button.classList.add('on');
+    const name = document.createElement('strong');
+    name.textContent = user ? userLabel(user) : 'كل المستخدمين';
+    const detail = document.createElement('small');
+    const account = user && accountOfOwner(user.id);
+    detail.textContent = user ? (account && nameOf(account) && nameOf(account) !== name.textContent ? `الحساب: ${nameOf(account)}` : user.id) : 'كل التخزينات';
+    if (detail.textContent === user?.id) detail.dir = 'ltr';
+    button.append(avatar(user), name, detail);
+    button.addEventListener('click', () => pickUser(user?.id || ''));
+    return button;
+  }
+
+  function openUsers() {
+    const list = users();
+    $('smsmUserTiles').replaceChildren(tile(null), ...list.map(tile));
+    $('smsmUserEmpty').hidden = list.length > 0;
+    if (!userDialog.open) userDialog.showModal();
+  }
+
+  function pickUser(id) {
+    if (userDialog.open) userDialog.close();
+    const source = $('localUserSelect');
+    try { localStorage.setItem(PICKED, id); } catch {}
+    document.querySelector('.nav-item[data-page="library"]')?.click();
+    if (source && !id && source.value) { source.value = ''; source.dispatchEvent(new Event('change')); }
+    wanted = id;
+    applyWanted();
+    setTimeout(applyWanted, 400);
+    const upload = $('userSelect');
+    if (id && upload && [...upload.options].some(option => option.value.toLowerCase() === id)) {
+      upload.value = [...upload.options].find(option => option.value.toLowerCase() === id).value;
+      upload.dispatchEvent(new Event('change'));
+    }
+    const account = accountOfOwner(id);
+    if (account && state.accounts.some(item => item.id === account) && select.value !== account) {
+      select.value = account;
+      select.dispatchEvent(new Event('change'));
+    }
+    renderUsers();
   }
 
   async function load() {
@@ -107,22 +193,13 @@
     finally { select.disabled = false; }
   });
 
-  userSelect?.addEventListener('change', () => {
-    const source = $('localUserSelect');
-    if (!source) return;
-    if (source.value !== userSelect.value) { source.value = userSelect.value; source.dispatchEvent(new Event('change')); }
-    document.querySelector('.nav-item[data-page="library"]')?.click();
-    const account = accountOfOwner(userSelect.value);
-    if (account && state.accounts.some(item => item.id === account) && select.value !== account) {
-      select.value = account;
-      select.dispatchEvent(new Event('change'));
-    }
-  });
+  userPick?.addEventListener('click', openUsers);
+  $('smsmUserClose')?.addEventListener('click', () => userDialog.close());
 
   const library = $('localUserSelect');
   if (library) {
-    new MutationObserver(() => setTimeout(renderUsers, 0)).observe(library, { childList: true });
-    library.addEventListener('change', () => { if (userSelect) userSelect.value = library.value; });
+    new MutationObserver(() => setTimeout(() => { applyWanted(); renderUsers(); }, 0)).observe(library, { childList: true });
+    library.addEventListener('change', renderUsers);
   }
 
   function openDialog(id = '') {
