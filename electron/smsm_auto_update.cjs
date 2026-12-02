@@ -44,7 +44,7 @@ fso.DeleteFile installer, True
 // Swaps the app's own files (app.asar, poc, data) in place after the app closes,
 // keeping the old ones until the new ones are in, then starts the app again.
 const PATCH_SCRIPT = String.raw`Option Explicit
-Dim shell, fso, wmi, args, pid, stage, res, app, items, item, src, dst, old, ok, i, query, done
+Dim shell, fso, wmi, args, pid, stage, res, app, items, item, src, dst, old, ok, i, query, done, relaunch
 Set shell = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set wmi = GetObject("winmgmts:{impersonationLevel=impersonate}!\\.\root\cimv2")
@@ -53,6 +53,8 @@ pid = args(0)
 stage = args(1)
 res = args(2)
 app = args(3)
+relaunch = True
+If args.Count > 4 Then relaunch = (args(4) <> "0")
 For i = 1 To 240
   If wmi.ExecQuery("SELECT ProcessId FROM Win32_Process WHERE ProcessId=" & CLng(pid)).Count = 0 Then Exit For
   WScript.Sleep 500
@@ -107,6 +109,7 @@ For Each item In items
   Err.Clear
 Next
 fso.DeleteFolder stage, True
+If Not relaunch Then WScript.Quit
 query = "SELECT ProcessId FROM Win32_Process WHERE ExecutablePath='" & Replace(Replace(app, "\", "\\"), "'", "\'") & "'"
 If wmi.ExecQuery(query).Count = 0 And fso.FileExists(app) Then shell.Run """" & app & """", 1, False
 `;
@@ -167,24 +170,25 @@ function closeApp(app) {
 }
 
 // Function = Small in-place update (only the app's own files), when this install can take it.
-async function tryPatch({ app, url, proxyUrl, fetchRemote, onProgress, folder, resources = process.resourcesPath }) {
+// Downloads and unpacks it next to the app; returns what applyPatch needs, or null.
+async function preparePatch({ url, proxyUrl, fetchRemote, onProgress = () => {}, folder, resources = process.resourcesPath }) {
   const urls = patchUrls(url);
-  if (!urls || !resources) return false;
+  if (!urls || !resources) return null;
   let manifest;
   try {
     const response = await fetchRemote(urls.manifest, { redirect: 'follow' }, proxyUrl);
-    if (!response.ok) return false;
+    if (!response.ok) return null;
     manifest = JSON.parse((await response.text()).replace(/^\uFEFF/, ''));
-  } catch { return false; }
-  if (!manifest || manifest.version !== urls.version || !/^[0-9a-f]{64}$/i.test(String(manifest.sha256 || ''))) return false;
+  } catch { return null; }
+  if (!manifest || manifest.version !== urls.version || !/^[0-9a-f]{64}$/i.test(String(manifest.sha256 || ''))) return null;
   // Python and Electron are not in the small package: if they changed, use the full installer.
-  if (manifest.electron !== process.versions.electron) return false;
+  if (manifest.electron !== process.versions.electron) return null;
   try {
-    if (manifest.requirements !== await sha256File(path.join(resources, 'requirements.txt'))) return false;
+    if (manifest.requirements !== await sha256File(path.join(resources, 'requirements.txt'))) return null;
     const probe = path.join(resources, `.smsm-write-test-${process.pid}`);
     await fsp.writeFile(probe, '');
     await fsp.rm(probe, { force: true });
-  } catch { return false; }
+  } catch { return null; }
 
   const zip = path.join(folder, `Save-PS5-SMSM-${urls.version}-app.zip`);
   await download(urls.zip, zip, { fetchRemote, proxyUrl, onProgress });
@@ -197,12 +201,49 @@ async function tryPatch({ app, url, proxyUrl, fetchRemote, onProgress, folder, r
   await fsp.rm(zip, { force: true });
   if (result.status !== 0 || !rawFs.existsSync(path.join(stage, 'app.asar'))) {
     await rawFsp.rm(stage, { recursive: true, force: true });
-    return false;
+    return null;
   }
   const script = path.join(folder, 'apply-update.vbs');
   await fsp.writeFile(script, PATCH_SCRIPT.split('\n').join('\r\n'), 'ascii');
+  return { script, stage, resources, version: urls.version };
+}
+
+// Swap the files once this app has closed. relaunch=false: just update, the user closed the app.
+function applyPatch(prepared, { relaunch = true } = {}) {
+  launchHidden(prepared.script, [String(process.pid), prepared.stage, prepared.resources, process.execPath, relaunch ? '1' : '0']);
+}
+
+async function tryPatch({ app, url, proxyUrl, fetchRemote, onProgress = () => {}, folder, resources = process.resourcesPath }) {
+  const prepared = await preparePatch({ url, proxyUrl, fetchRemote, onProgress, folder, resources });
+  if (!prepared) return false;
   onProgress({ phase: 'install', percent: 100 });
-  launchHidden(script, [String(process.pid), stage, resources, process.execPath]);
+  applyPatch(prepared, { relaunch: true });
+  closeApp(app);
+  return true;
+}
+
+// Function = Quiet update: fetch the small update in the background; it goes in when the app closes.
+let pending = null;
+async function prepareQuietUpdate({ app, url, proxyUrl, fetchRemote, resources }) {
+  if (process.platform !== 'win32' || !app.isPackaged) return null;
+  if (pending) return { version: pending.version };
+  const folder = path.join(app.getPath('temp'), 'save-ps5-smsm-update');
+  await fsp.mkdir(folder, { recursive: true });
+  pending = await preparePatch({ url, proxyUrl, fetchRemote, folder, resources });
+  return pending ? { version: pending.version } : null;
+}
+function applyQuietUpdateOnQuit() {
+  if (!pending) return false;
+  const prepared = pending;
+  pending = null;
+  applyPatch(prepared, { relaunch: false });
+  return true;
+}
+function applyQuietUpdateNow(app) {
+  if (!pending) return false;
+  const prepared = pending;
+  pending = null;
+  applyPatch(prepared, { relaunch: true });
   closeApp(app);
   return true;
 }
@@ -238,4 +279,4 @@ async function installUpdate({ app, url, proxyUrl, fetchRemote, onProgress = () 
   return true;
 }
 
-module.exports = { installUpdate, installerName, patchUrls, tryPatch, SCRIPT, PATCH_SCRIPT };
+module.exports = { installUpdate, installerName, patchUrls, tryPatch, preparePatch, applyPatch, prepareQuietUpdate, applyQuietUpdateOnQuit, applyQuietUpdateNow, SCRIPT, PATCH_SCRIPT };

@@ -1588,6 +1588,34 @@ controls.updateOpenBtn.addEventListener('click', async () => {
   }
 });
 
+// Save PS5 SMSM: small note when a quiet update is ready.
+function showQuietUpdate(version) {
+  controls.updateStatus.textContent = `التحديث ${version} جاهز، ويتركّب لحاله لما تقفل البرنامج.`;
+  if (document.getElementById('smsmQuietUpdate')) return;
+  const note = document.createElement('div');
+  note.id = 'smsmQuietUpdate';
+  note.className = 'smsm-quiet-update';
+  note.setAttribute('data-i18n-skip', '');
+  const text = document.createElement('span');
+  text.textContent = `✓ التحديث ${version} جاهز — يتركّب لحاله لما تقفل البرنامج`;
+  const now = document.createElement('button');
+  now.type = 'button';
+  now.textContent = 'حدّث الحين';
+  now.addEventListener('click', async () => {
+    now.disabled = true;
+    text.textContent = 'يحدّث… البرنامج بيقفل ويرجع يفتح بعد ثواني';
+    try { if (!await window.saveTransfer.applyUpdateNow()) now.disabled = false; } catch { now.disabled = false; }
+  });
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'smsm-quiet-close';
+  close.textContent = '×';
+  close.title = 'إخفاء';
+  close.addEventListener('click', () => note.remove());
+  note.append(text, now, close);
+  document.body.append(note);
+}
+
 // Function = Startup Update
 async function checkForUpdatesOnStartup() {
   if (updateCheckVersion !== 0) return;
@@ -1596,6 +1624,11 @@ async function checkForUpdatesOnStartup() {
     const result = await window.saveTransfer.checkForUpdates();
     if (request !== updateCheckVersion || !result.updateAvailable) return;
     updateDownloadUrl = result.downloadUrl;
+    // Save PS5 SMSM: get the small update quietly; it goes in by itself when the app closes.
+    try {
+      const quiet = await window.saveTransfer.prepareQuietUpdate?.(result.downloadUrl);
+      if (quiet) { showQuietUpdate(quiet.version); return; }
+    } catch {}
     controls.updateOpenBtn.hidden = false;
     controls.updateStatus.textContent = uiText`Update Available! Version ${result.latestVersion}`;
     status(uiText`Update Available! Version ${result.latestVersion}`);

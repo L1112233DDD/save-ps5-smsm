@@ -861,6 +861,15 @@ ipcMain.handle('updates:open', async (event, downloadUrl) => {
   if (installing) return 'installing';
   return shell.openExternal(downloadUrl);
 });
+// Save PS5 SMSM: quiet update — fetched in the background, put in when the app closes.
+ipcMain.handle('updates:prepare-quiet', async (_event, downloadUrl) => {
+  if (!isUpdateUrl(downloadUrl)) throw new Error('Invalid update download URL');
+  return require('./smsm_auto_update.cjs').prepareQuietUpdate({
+    app, url: downloadUrl, proxyUrl: loadSettings().proxyUrl, fetchRemote: require('./proxy.cjs').fetchRemote,
+  });
+});
+ipcMain.handle('updates:apply-now', () => require('./smsm_auto_update.cjs').applyQuietUpdateNow(app));
+app.on('will-quit', () => { try { require('./smsm_auto_update.cjs').applyQuietUpdateOnQuit(); } catch {} });
 // Function = Network Actions
 function requireNetworkWindow(event) {
   if (process.platform !== 'win32') throw new Error('Network settings are only available on Windows.');
