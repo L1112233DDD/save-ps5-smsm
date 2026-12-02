@@ -388,6 +388,8 @@
       getTargetId: (fallback = '') => state.useCurrent ? currentId : state.selectedId || String(fallback || '').trim(),
       isUsingCurrent: () => state.useCurrent,
       setBusy(value) { busy = Boolean(value); updateBusy(); },
+      getState: () => ({ ...state, accounts: state.accounts.map(account => ({ ...account })) }),
+      reload: () => (available ? Promise.resolve(bridge.getState()).then(value => { loaded = true; apply(value); return value; }) : Promise.resolve(null)),
     };
   }
   return { create };

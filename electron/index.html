@@ -22,6 +22,21 @@
       <div class="nav-divider"></div>
       <button class="nav-item" data-page="settings" type="button">Settings</button>
     </nav>
+    <div id="smsmAccountPanel" class="smsm-account-panel" data-i18n-skip>
+      <div class="smsm-account-row">
+      <label for="smsmAccountSelect">الحساب</label>
+      <select id="smsmAccountSelect" aria-label="اختر الحساب"></select>
+      <div class="smsm-account-actions">
+        <button id="smsmAccountAdd" type="button" title="تضيف حساب جديد باسم سهل مثل «حساب أخوي»">+ إضافة حساب</button>
+        <button id="smsmAccountEdit" type="button" title="تغيّر اسم الحساب أو تحذفه" disabled>تعديل</button>
+      </div>
+      </div>
+      <div class="smsm-account-row">
+      <label for="smsmUserQuick">تخزينات مين؟</label>
+      <select id="smsmUserQuick" aria-label="اختر المستخدم"><option value="">كل المستخدمين</option></select>
+      </div>
+      <p id="smsmAccountStatus" class="smsm-account-status" role="status"></p>
+    </div>
     <div id="cmpUserPanel" class="cmp-only cmp-user-panel">
       <label for="cmpUserSelect">USER · source saves</label>
       <select id="cmpUserSelect" aria-label="Filter source saves by user"><option value="">All users</option></select>
@@ -647,13 +662,14 @@
       <p>هذا اللي بسويه:</p>
       <ol class="smsm-ready-steps">
         <li>آخذ ملف المنطقة ورقم حسابك من تخزينتك الأصلية.</li>
-        <li>أربط كل تخزينة بحسابك وأشفّرها وحدة وحدة.</li>
+        <li>أربط كل تخزينة بالحساب اللي تختاره تحت وأشفّرها وحدة وحدة.</li>
         <li>آخذ نسخة احتياطية من تخزيناتك القديمة قبل ما أبدّلها.</li>
         <li>أحطها في قائمة الرفع عشان ترفعها للبلايستيشن.</li>
       </ol>
       <p>التخزينات اللي لقيتها:</p>
       <ul id="smsmReadyList" class="smsm-ready-list"></ul>
       <div id="smsmReadyWarnings" class="smsm-ready-warning" hidden></div>
+      <label id="smsmReadyAccountRow">نربطها على أي حساب؟ <select id="smsmReadyAccount"></select></label>
       <label id="smsmReadyTargetRow" hidden>لأي مستخدم؟ <select id="smsmReadyTarget"></select></label>
       <p class="modal-hint">يحتاج إنترنت، وكل تخزينة تاخذ دقيقة أو أكثر.</p>
     </div>
@@ -663,6 +679,20 @@
       <button id="smsmReadyGoUpload" class="btn-primary" type="button" hidden>روح للرفع</button>
       <button id="smsmReadyClose" type="button">إلغاء</button>
     </div>
+  </dialog>
+  <dialog id="smsmAccountDialog" class="modal smsm-account-modal" data-i18n-skip aria-labelledby="smsmAccountHeading">
+    <form id="smsmAccountForm" method="dialog">
+      <h2 id="smsmAccountHeading">إضافة حساب</h2>
+      <label>الاسم <input id="smsmAccountName" maxlength="64" placeholder="مثلاً: حسابي، حساب أخوي" autocomplete="off"></label>
+      <label>رقم الحساب (16 خانة) <input id="smsmAccountId" maxlength="16" placeholder="7c51bb33aa839f43" dir="ltr" autocomplete="off" spellcheck="false"></label>
+      <p class="modal-hint">رقم الحساب تلقاه في أي تخزينة من نفس الحساب، والبرنامج يضيف حسابك لحاله أول ما تضيف تخزينة جاهزة.</p>
+      <p id="smsmAccountError" class="smsm-account-error" role="alert"></p>
+      <div class="modal-actions">
+        <button class="btn-primary" type="submit">حفظ</button>
+        <button id="smsmAccountRemove" class="danger" type="button" hidden>حذف</button>
+        <button id="smsmAccountCancel" type="button">إلغاء</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="powerModal" class="modal">
     <h2>Console action required</h2>
@@ -735,6 +765,7 @@
   <script src="editor_scroll.js"></script>
   <script src="my_saves.js"></script>
   <script src="smsm_ready_save.js"></script>
+  <script src="smsm_accounts.js"></script>
   <script src="smsm_help.js"></script>
 </body>
 </html>

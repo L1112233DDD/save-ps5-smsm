@@ -4,6 +4,9 @@
 (() => {
   // [element id, explanation, where to put the ⓘ: 'after' the element or 'label' end]
   const HELP = [
+    // Accounts
+    ['#smsmAccountSelect', 'تختار الحساب اللي تنربط عليه أي تخزينة جاهزة تضيفها. «تلقائي» يعني نفس حساب تخزينتك الأصلية.', 'label'],
+    ['#smsmUserQuick', 'تختار مستخدم البلايستيشن وتطلع لك تخزيناته على طول بدون بحث.', 'label'],
     // Nav
     ['[data-page="console"]', 'هنا تدوّر على البلايستيشن حقك في البيت وتربطه بالبرنامج. أول خطوة دايم.'],
     ['[data-page="download"]', 'تنزّل تخزينات الألعاب من البلايستيشن للكمبيوتر.'],

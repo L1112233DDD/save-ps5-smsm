@@ -53,6 +53,12 @@
     const select = $('smsmReadyTarget');
     select.replaceChildren(...summary.targets.map(target => new Option(`المستخدم: ${target.owner}`, target.id)));
     $('smsmReadyTargetRow').hidden = summary.targets.length < 2;
+    const accounts = window.SmsmAccounts?.get() || { accounts: [], chosenId: '' };
+    const accountSelect = $('smsmReadyAccount');
+    accountSelect.replaceChildren(new Option('حسابي (نفس حساب تخزينتي الأصلية)', ''),
+      ...accounts.accounts.map(account => new Option(account.name || account.id, account.id)));
+    accountSelect.value = accounts.chosenId || '';
+    $('smsmReadyAccountRow').hidden = !accounts.accounts.length;
     $('smsmReadyResult').hidden = true;
     $('smsmReadyPlanBox').hidden = false;
     $('smsmReadyStart').hidden = false;
@@ -81,7 +87,7 @@
       progress(0, 'أبدأ…');
       card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       try {
-        return await window.saveEditor.readyApply({ planId: current.planId, entryId: $('smsmReadyTarget').value, ...saveJobOptions() });
+        return await window.saveEditor.readyApply({ planId: current.planId, entryId: $('smsmReadyTarget').value, accountId: $('smsmReadyAccount').value, ...saveJobOptions() });
       } catch (error) {
         myStatus(clean(error)); myLog(`Error: ${clean(error)}`);
         return null;
@@ -90,12 +96,14 @@
     plan = null;
     if (!result) { progressDone(); return; }
     progress(100, 'خلصت ✓');
+    try { await window.SmsmAccounts?.learn(result); } catch {}
+    const linkedName = window.SmsmAccounts?.nameOf(result.accountId) || result.accountId;
     setTimeout(progressDone, 4000);
     try { await refreshMySaves(); } catch {}
     myStatus(`خلصت! ${result.done.length} تخزينة جاهزة. روح «رفع» وارفعها للجهاز.`);
     for (const item of result.done) myLog(`${item.name}: ${item.replaced ? `replaced (backup: ${item.backup})` : 'added'}`);
     $('smsmReadyPlanBox').hidden = true;
-    $('smsmReadyResult').textContent = `تمّت ${result.done.length} تخزينة وربطناها بحسابك. نسخك القديمة محفوظة احتياط. الحين روح «رفع» واختر اللعبة وارفعها للبلايستيشن.`;
+    $('smsmReadyResult').textContent = `تمّت ${result.done.length} تخزينة وربطناها على «${linkedName}». نسخك القديمة محفوظة احتياط. الحين روح «رفع» واختر اللعبة وارفعها للبلايستيشن.`;
     $('smsmReadyResult').hidden = false;
     $('smsmReadyGoUpload').hidden = false;
     $('smsmReadyClose').textContent = 'تمام';

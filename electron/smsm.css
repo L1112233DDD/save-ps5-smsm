@@ -248,3 +248,24 @@ body #log, body #mySavesLog { font-size: 13px; }
 @keyframes smsm-busy-rtl { 0% { transform: translateX(110%); } 100% { transform: translateX(-320%); } }
 .smsm-progress .hint { margin: 10px 0 0; }
 .smsm-update-progress { width: 100%; height: 14px; margin-top: 12px; accent-color: var(--primary, #ffc83d); }
+
+/* Account switcher (top bar, replaces the old user filter) */
+#cmpUserPanel, body[data-layout="cmp"] #cmpUserPanel { display: none !important; }
+.smsm-account-panel { grid-area: users; justify-self: center; display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 0; padding: 6px 10px; border: 1px solid var(--border, #333); border-radius: 14px; background: rgba(255,255,255,.03); }
+.smsm-account-panel label { margin: 0; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--text-2, #dedee2); }
+.smsm-account-panel select { min-width: 150px; max-width: 220px; height: 38px; padding-top: 4px; padding-bottom: 4px; border-radius: 10px; font-size: 14px; }
+.smsm-account-row { display: flex; align-items: center; gap: 8px; }
+.smsm-account-row label { min-width: 86px; }
+.smsm-account-row select { flex: 1; }
+.smsm-account-actions { display: flex; gap: 6px; }
+.smsm-account-actions button { height: 38px; font-size: 13px; padding: 0 10px; white-space: nowrap; border-radius: 10px; }
+.smsm-account-panel .smsm-info { margin: 0; }
+.smsm-account-status { display: none; }
+.smsm-account-modal form { display: flex; flex-direction: column; gap: 12px; min-width: min(420px, 80vw); }
+.smsm-account-modal label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.smsm-account-modal input { min-height: 36px; font-size: 15px; }
+.smsm-account-modal #smsmAccountId { text-align: left; font-family: ui-monospace, Consolas, monospace; }
+.smsm-account-error { color: #ff7b7b; margin: 0; min-height: 1em; font-size: 13.5px; }
+#smsmReadyAccountRow { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+#smsmReadyAccountRow[hidden] { display: none; }
+@media (max-width: 1100px) { .smsm-account-panel { justify-self: start; } }

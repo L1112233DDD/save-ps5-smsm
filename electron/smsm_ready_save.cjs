@@ -238,7 +238,9 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
       say('قريت ملف المنطقة وحسابك ✓', 1);
       const ownSave = await decryptedRoot(own.workspace, signal);
       const keystone = await fs.readFile(path.join(ownSave.root, 'sce_sys', 'keystone'));
-      const accountId = String(ownSave.accountId || '');
+      const ownAccountId = String(ownSave.accountId || '').toLowerCase();
+      const chosen = String(options.accountId || '').trim().toLowerCase();
+      const accountId = /^[0-9a-f]{16}$/.test(chosen) ? chosen : ownAccountId;
       if (!/^[0-9a-f]{16}$/i.test(accountId)) throw new Error('ما قدرت أقرأ رقم حسابك من تخزينتك الأصلية.');
 
       // 2) Encrypt every save one at a time.
@@ -280,7 +282,7 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
         say(`${step}: صارت في قائمة الرفع ✓`, 1);
       }
       say(`خلصت! ${done.length} تخزينة جاهزة للرفع.`);
-      return { titleId: plan.titleId, entryId: target.id, accountId, done };
+      return { titleId: plan.titleId, entryId: target.id, owner: target.owner, accountId, ownAccountId, done };
     } finally {
       for (const id of temps) await temporaryStore.release(id).catch(() => {});
       await dropPlan(options.planId);
