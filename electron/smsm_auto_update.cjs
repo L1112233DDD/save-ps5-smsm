@@ -1,25 +1,40 @@
 'use strict';
 // Save PS5 SMSM — automatic update on Windows: download the installer from the
-// official release, close the app, install quietly and start the new version.
+// official release, close the app, install silently and start the new version.
+// Nothing shows on screen except the app's own progress bar.
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-const SCRIPT = `param([int]$AppPid, [string]$Installer, [string]$App)
-$ErrorActionPreference = 'Continue'
-try { Wait-Process -Id $AppPid -Timeout 120 -ErrorAction SilentlyContinue } catch {}
-Start-Sleep -Seconds 1
-if ($Installer -like '*.msi') {
-  Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', ('"' + $Installer + '"'), '/passive', '/norestart') -Wait
-} else {
-  Start-Process -FilePath $Installer -ArgumentList @('/S') -Wait
-}
-Start-Sleep -Seconds 1
-Start-Sleep -Seconds 2
-$running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $App }
-if (-not $running -and (Test-Path -LiteralPath $App)) { Start-Process -FilePath $App }
-Remove-Item -LiteralPath $Installer -Force -ErrorAction SilentlyContinue
+// Runs under wscript.exe, a program with no window: waits for the app to close,
+// installs with no installer window, then starts the new version.
+const SCRIPT = String.raw`Option Explicit
+Dim shell, fso, wmi, args, pid, installer, app, folder, logFile, i, query
+Set shell = CreateObject("WScript.Shell")
+Set fso = CreateObject("Scripting.FileSystemObject")
+Set wmi = GetObject("winmgmts:{impersonationLevel=impersonate}!\\.\root\cimv2")
+Set args = WScript.Arguments
+pid = args(0)
+installer = args(1)
+app = args(2)
+folder = fso.GetParentFolderName(installer)
+logFile = folder & "\install-update.log"
+For i = 1 To 240
+  If wmi.ExecQuery("SELECT ProcessId FROM Win32_Process WHERE ProcessId=" & CLng(pid)).Count = 0 Then Exit For
+  WScript.Sleep 500
+Next
+WScript.Sleep 1000
+If LCase(fso.GetExtensionName(installer)) = "msi" Then
+  shell.Run "msiexec.exe /i """ & installer & """ /qn /norestart /l*v """ & logFile & """", 0, True
+Else
+  shell.Run """" & installer & """ /S", 0, True
+End If
+WScript.Sleep 2000
+query = "SELECT ProcessId FROM Win32_Process WHERE ExecutablePath='" & Replace(Replace(app, "\", "\\"), "'", "\'") & "'"
+If wmi.ExecQuery(query).Count = 0 And fso.FileExists(app) Then shell.Run """" & app & """", 1, False
+On Error Resume Next
+fso.DeleteFile installer, True
 `;
 
 function installerName(url) {
@@ -64,15 +79,14 @@ async function installUpdate({ app, url, proxyUrl, fetchRemote, onProgress = () 
   await fsp.rm(file, { force: true });
   await fsp.rename(partial, file);
 
-  const script = path.join(folder, 'install-update.ps1');
-  await fsp.writeFile(script, '﻿' + SCRIPT, 'utf8');
+  const script = path.join(folder, 'install-update.vbs');
+  await fsp.writeFile(script, SCRIPT.split('\n').join('\r\n'), 'ascii');
   onProgress({ phase: 'install', percent: 100 });
-  // A detached PowerShell started straight from Electron never runs its script,
-  // so start it through "cmd /c start", which outlives the app.
+  // Started through "cmd /c start" so it outlives the app. cmd runs without a console
+  // (detached) and wscript has no window, so no black window appears.
   const child = spawn('cmd.exe', [
-    '/d', '/s', '/c', 'start', '""', '/b', 'powershell.exe',
-    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script,
-    '-AppPid', String(process.pid), '-Installer', file, '-App', process.execPath,
+    '/d', '/s', '/c', 'start', '""', 'wscript.exe', '//B', '//Nologo', script,
+    String(process.pid), file, process.execPath,
   ], { detached: true, stdio: 'ignore', windowsHide: true });
   child.unref();
   setTimeout(() => {
@@ -83,4 +97,4 @@ async function installUpdate({ app, url, proxyUrl, fetchRemote, onProgress = () 
   return true;
 }
 
-module.exports = { installUpdate, installerName };
+module.exports = { installUpdate, installerName, SCRIPT };
