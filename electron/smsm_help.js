@@ -120,6 +120,11 @@
   function attach() {
     for (const [selector, text, where] of HELP) {
       for (const element of document.querySelectorAll(selector.startsWith('[') || selector.startsWith('#') ? selector : `#${selector}`)) {
+        if (element.matches('.nav-item')) {
+          // Tab labels are read by the layout code, so tabs get a hover hint instead of an ⓘ.
+          element.title = text;
+          continue;
+        }
         if (element.smsmInfo?.isConnected) continue;
         const button = infoButton(text);
         element.smsmInfo = button;
@@ -130,10 +135,6 @@
           const firstField = [...label.childNodes].find(node => node.nodeType === 1 && node !== button && node.matches('input, select, span.file-row, textarea'));
           if (firstField && host === label) label.insertBefore(button, firstField);
           else host.append(button);
-        } else if (element.matches('button, .nav-item')) {
-          // Inside nav buttons the ⓘ would trigger navigation; put it inside but stop the click.
-          if (element.matches('.nav-item')) element.append(button);
-          else element.insertAdjacentElement('afterend', button);
         } else {
           element.insertAdjacentElement('afterend', button);
         }
