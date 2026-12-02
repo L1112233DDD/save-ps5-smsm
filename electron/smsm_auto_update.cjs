@@ -67,7 +67,10 @@ async function installUpdate({ app, url, proxyUrl, fetchRemote, onProgress = () 
   const script = path.join(folder, 'install-update.ps1');
   await fsp.writeFile(script, '﻿' + SCRIPT, 'utf8');
   onProgress({ phase: 'install', percent: 100 });
-  const child = spawn('powershell.exe', [
+  // A detached PowerShell started straight from Electron never runs its script,
+  // so start it through "cmd /c start", which outlives the app.
+  const child = spawn('cmd.exe', [
+    '/d', '/s', '/c', 'start', '""', '/b', 'powershell.exe',
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script,
     '-AppPid', String(process.pid), '-Installer', file, '-App', process.execPath,
   ], { detached: true, stdio: 'ignore', windowsHide: true });
