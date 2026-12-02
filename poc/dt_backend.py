@@ -412,15 +412,7 @@ def download(options):
             rows = db.execute(
                 "SELECT id, path, actual_size, target_type FROM dir_entry_info_tbl ORDER BY id"
             ).fetchall()
-            users = [
-                {
-                    "id": f"{user_id:08x}",
-                    "name": user_name or login_id or online_id or f"{user_id:08x}",
-                }
-                for user_id, user_name, login_id, online_id in db.execute(
-                    "SELECT user_id, user_name, login_id, online_id FROM user_info_tbl ORDER BY user_name"
-                )
-            ]
+            users = read_users(db)
             user_ids = [row[0] for row in db.execute("SELECT user_id FROM user_info_tbl ORDER BY user_id")]
         save_user_registry(data, output, user_ids)
         downloaded_ids = index_downloaded_manifests(output)
@@ -513,17 +505,32 @@ def download(options):
             command.close()
 
 
+
+def save_account_id(value):
+    """PSN account ID as it appears in save files (16 hex, little-endian bytes)."""
+    try:
+        number = int(value) & 0xFFFFFFFFFFFFFFFF
+    except (TypeError, ValueError):
+        return ""
+    return number.to_bytes(8, "little").hex() if number else ""
+
+
+def read_users(db):
+    columns = {row[1] for row in db.execute("PRAGMA table_info(user_info_tbl)")}
+    account = "account_id" if "account_id" in columns else "NULL"
+    users = []
+    for user_id, user_name, login_id, online_id, account_id in db.execute(
+        f"SELECT user_id, user_name, login_id, online_id, {account} FROM user_info_tbl ORDER BY user_name"
+    ):
+        user = {"id": f"{user_id:08x}", "name": user_name or online_id or login_id or f"{user_id:08x}"}
+        if save_account_id(account_id):
+            user["accountId"] = save_account_id(account_id)
+        users.append(user)
+    return users
+
 def list_users(path):
     with closing(sqlite3.connect(path)) as db:
-        users = [
-            {
-                "id": f"{user_id:08x}",
-                "name": user_name or login_id or online_id or f"{user_id:08x}",
-            }
-            for user_id, user_name, login_id, online_id in db.execute(
-                "SELECT user_id, user_name, login_id, online_id FROM user_info_tbl ORDER BY user_name"
-            )
-        ]
+        users = read_users(db)
     emit("users", users=users)
 
 
@@ -539,15 +546,7 @@ def list_inventory(path):
         rows = db.execute(
             "SELECT id, path, actual_size, target_type FROM dir_entry_info_tbl ORDER BY id"
         ).fetchall()
-        users = [
-            {
-                "id": f"{user_id:08x}",
-                "name": user_name or login_id or online_id or f"{user_id:08x}",
-            }
-            for user_id, user_name, login_id, online_id in db.execute(
-                "SELECT user_id, user_name, login_id, online_id FROM user_info_tbl ORDER BY user_name"
-            )
-        ]
+        users = read_users(db)
     downloaded_ids = index_downloaded_manifests(profile_root(Path(path).parent))
     entries = []
     for entry_id, save_path, size, target_type in rows:

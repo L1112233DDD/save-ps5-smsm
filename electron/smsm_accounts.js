@@ -76,20 +76,49 @@
   // PS5 users (console profiles): gathered from the console, the library and earlier runs.
   function users() {
     const map = new Map();
-    const add = (value, name) => {
+    const add = (value, name, account) => {
       const id = String(value || '').toLowerCase();
       if (!id || id === 'unassigned') return;
       const clean = name && String(name).toLowerCase() !== id ? String(name) : '';
-      if (!map.has(id) || clean) map.set(id, { id, name: clean || map.get(id)?.name || '' });
+      const accountId = HEX.test(String(account || '').toLowerCase()) ? String(account).toLowerCase() : '';
+      const previous = map.get(id);
+      map.set(id, { id, name: clean || previous?.name || '', accountId: accountId || previous?.accountId || '' });
     };
-    try { for (const user of JSON.parse(localStorage.getItem(USERS) || '[]')) add(user.id, user.name); } catch {}
-    try { for (const user of (typeof availableUsers !== 'undefined' && Array.isArray(availableUsers) ? availableUsers : [])) add(user.id, user.name); } catch {}
-    try { for (const user of (typeof cmpLocalUsers !== 'undefined' && Array.isArray(cmpLocalUsers) ? cmpLocalUsers : [])) add(user.id, user.name); } catch {}
+    try { for (const user of JSON.parse(localStorage.getItem(USERS) || '[]')) add(user.id, user.name, user.accountId); } catch {}
+    try { for (const user of (typeof availableUsers !== 'undefined' && Array.isArray(availableUsers) ? availableUsers : [])) add(user.id, user.name, user.accountId); } catch {}
+    try { for (const user of (typeof cmpLocalUsers !== 'undefined' && Array.isArray(cmpLocalUsers) ? cmpLocalUsers : [])) add(user.id, user.name, user.accountId); } catch {}
     for (const option of $('localUserSelect')?.options || []) if (option.value) add(option.value, /^(.+) \(/.exec(option.textContent)?.[1]);
     for (const option of $('cmpUserSelect')?.options || []) if (option.value) add(option.value, /^(.+) · /.exec(option.textContent)?.[1]);
     const list = [...map.values()];
     try { localStorage.setItem(USERS, JSON.stringify(list.slice(0, 32))); } catch {}
+    for (const user of list) if (user.accountId) link(user.accountId, user.id);
+    scheduleSync(list);
     return list;
+  }
+
+  // Accounts read from the PlayStation join the account list by themselves (name + account number).
+  let syncTimer = null, syncing = false;
+  function scheduleSync(list) {
+    if (!list.some(user => user.accountId && !state.accounts.some(account => account.id === user.accountId))) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncAccounts(list), 300);
+  }
+  async function syncAccounts(list) {
+    if (syncing) return;
+    syncing = true;
+    let latest = null;
+    try {
+      for (const user of list) {
+        if (!user.accountId || state.accounts.some(account => account.id === user.accountId)) continue;
+        const taken = new Set(state.accounts.map(account => account.name.trim().toLowerCase()));
+        let name = (user.name || `مستخدم ${user.id}`).slice(0, 64), n = 2;
+        while (taken.has(name.toLowerCase())) name = `${(user.name || user.id).slice(0, 58)} ${n++}`;
+        try { latest = await bridge.add(user.accountId, name); state.accounts = latest.accounts || state.accounts; } catch {}
+      }
+    } finally {
+      syncing = false;
+      if (latest) apply(latest);
+    }
   }
   const userLabel = user => user.name || nameOf(accountOfOwner(user.id)) || `مستخدم ${user.id}`;
   const COLORS = ['#e0a526', '#3d8bfd', '#20c997', '#e35d6a', '#a66bff', '#fd7e14', '#0dcaf0', '#6f9a3a'];
@@ -148,6 +177,7 @@
     $('smsmUserTiles').replaceChildren(tile(null), ...list.map(tile));
     $('smsmUserEmpty').hidden = list.length > 0;
     if (!userDialog.open) userDialog.showModal();
+    $('smsmUserTiles').querySelector('.on')?.focus();
   }
 
   function pickUser(id) {
