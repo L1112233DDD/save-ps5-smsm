@@ -1540,6 +1540,18 @@ const requiredUpdate = window.UpdatePrompt.create(document, {
   beforePresent: () => savedAccounts?.waitForChanges(),
   onDownload: url => window.saveTransfer.openUpdate(url),
   text: uiText,
+  autoStart: true,
+});
+// Save PS5 SMSM: show the update download progress.
+window.saveTransfer.onUpdateProgress?.(progress => {
+  const bar = document.getElementById('updateRequiredProgress');
+  const status = document.getElementById('updateRequiredStatus');
+  if (bar) { bar.hidden = false; bar.value = progress.percent || 0; }
+  if (status) {
+    status.textContent = progress.phase === 'install'
+      ? 'خلص التنزيل. البرنامج بيقفل ويثبّت التحديث ويرجع يفتح لحاله…'
+      : `ينزّل التحديث… ${progress.percent || 0}%`;
+  }
 });
 let updateDownloadUrl = '';
 let updateCheckVersion = 0;

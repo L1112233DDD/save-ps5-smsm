@@ -213,3 +213,38 @@ body.smsm-simple .smsm-advanced { display: none !important; }
 .smsm-ready-warning p { margin: 4px 0; }
 .smsm-ready-done { font-size: 15px; color: #e9d9a8; }
 .smsm-ready-modal label select { margin-inline-start: 8px; }
+
+/* ── SMSM: bigger, clearer text (Arabic is hard to read below ~13px) ── */
+body { font-size: 15px; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body .page, body .modal, body .card { line-height: 1.6; }
+body .hint, body .card-hint, body .modal-hint, body .settings-hint, body .proxy-hint, body .pairing-hint,
+body #rememberPairingHint, body .device-auth-fallback p, body .page-desc { font-size: 14px; line-height: 1.7; }
+body #rememberPairingStatus, body .decrypt-drop-zone .hint, body .downloaded, body .version,
+body #sidebarConsoleDetail, body .cmp-user-panel p, body #editorByteCount { font-size: 13px; }
+body label, body .checkbox, body select, body input, body textarea { font-size: 14.5px; }
+body button, body .btn-primary, body .secondary { font-size: 14.5px; }
+body .btn-large small, body button small { font-size: 13px; }
+body table, body .workspace-files table, body .cmp-tree { font-size: 14px; }
+body th, body thead th { font-size: 13px; }
+body .card h3 { font-size: 17px; }
+body .modal p, body .modal ol, body .modal li { font-size: 15px; }
+body .modal-hint, body .update-release-notes { font-size: 14px; }
+body #status, body #mySavesStatus { font-size: 15px; }
+body .cmp-brand small, body #cmpUserPanel label { font-size: 13.5px; }
+body #sidebarConsoleName { font-size: 14px; }
+body .editor-btn, body .editor-heading strong { font-size: 14px; }
+body #log, body #mySavesLog { font-size: 13px; }
+.nav-item, .cmp-nav-btn, body[data-layout="cmp"] .nav-item, body[data-layout="cmp"] .cmp-nav-btn { font-size: 15px; }
+
+/* progress bars */
+.smsm-progress { margin-top: 12px; padding: 16px; border-radius: 12px; background: rgba(255, 200, 61, .07); border: 1px solid rgba(255, 200, 61, .35); }
+.smsm-progress-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 15px; }
+.smsm-progress-head strong { color: var(--primary, #ffc83d); font-size: 18px; direction: ltr; }
+.smsm-progress-track { height: 14px; border-radius: 999px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.smsm-progress-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #ffdf6b, #ffc83d, #e0a420); transition: width .5s ease; }
+.smsm-progress.busy .smsm-progress-fill { width: 35%; animation: smsm-busy 1.3s ease-in-out infinite; }
+@keyframes smsm-busy { 0% { transform: translateX(-110%); } 100% { transform: translateX(320%); } }
+[dir="rtl"] .smsm-progress.busy .smsm-progress-fill { animation-name: smsm-busy-rtl; }
+@keyframes smsm-busy-rtl { 0% { transform: translateX(110%); } 100% { transform: translateX(-320%); } }
+.smsm-progress .hint { margin: 10px 0 0; }
+.smsm-update-progress { width: 100%; height: 14px; margin-top: 12px; accent-color: var(--primary, #ffc83d); }

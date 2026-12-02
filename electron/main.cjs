@@ -829,10 +829,17 @@ ipcMain.handle('local:import', (_event, { assets, entryId, filename, source, loc
 });
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('updates:check', () => checkForUpdates(app.getVersion(), { proxyUrl: loadSettings().proxyUrl }));
-ipcMain.handle('updates:open', (_event, downloadUrl) => {
+ipcMain.handle('updates:open', async (event, downloadUrl) => {
   if (!isUpdateUrl(downloadUrl)) {
     throw new Error('Invalid update download URL');
   }
+  // Save PS5 SMSM: download and install by itself, then restart.
+  const sender = event.sender;
+  const installing = await require('./smsm_auto_update.cjs').installUpdate({
+    app, url: downloadUrl, proxyUrl: loadSettings().proxyUrl, fetchRemote: require('./proxy.cjs').fetchRemote,
+    onProgress: progress => { if (!sender.isDestroyed()) sender.send('updates:progress', progress); },
+  });
+  if (installing) return 'installing';
   return shell.openExternal(downloadUrl);
 });
 // Function = Network Actions

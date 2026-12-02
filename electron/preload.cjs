@@ -88,6 +88,11 @@ contextBridge.exposeInMainWorld('saveTransfer', {
   version: () => ipcRenderer.invoke('app:version'),
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
   openUpdate: (downloadUrl) => ipcRenderer.invoke('updates:open', downloadUrl),
+  onUpdateProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on('updates:progress', listener);
+    return () => ipcRenderer.removeListener('updates:progress', listener);
+  },
   onEvent: (callback) => {
     const listener = (_event, detail) => callback(detail);
     ipcRenderer.on('transfer:event', listener);

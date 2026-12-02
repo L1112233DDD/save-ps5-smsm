@@ -210,8 +210,16 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
     const plan = plans.get(options.planId);
     if (!plan || plan.sender !== event.sender) throw new Error('اختر التخزينة الجاهزة من جديد.');
     const target = plan.targets.find(entry => entry.id === options.entryId) || plan.targets[0];
-    const say = message => {
-      if (!event.sender.isDestroyed()) event.sender.send('save-editor:event', { type: 'status', message });
+    // Progress: reading your own save = 1 step; each save = decrypt (if encrypted) + encrypt + store.
+    const totalSteps = 1 + plan.items.reduce((sum, item) => sum + (item.kind === 'encrypted' ? 3 : 2), 0);
+    let stepsDone = 0;
+    const say = (message, advance = 0) => {
+      stepsDone += advance;
+      if (event.sender.isDestroyed()) return;
+      event.sender.send('save-editor:event', { type: 'status', message });
+      event.sender.send('save-editor:event', {
+        type: 'smsm-progress', label: message, percent: Math.min(100, Math.round((stepsDone / totalSteps) * 100)),
+      });
     };
     const job = extra => jobOptions(event, {
       serverUrl: options.serverUrl, workerKey: options.workerKey, useRemoteOracle: options.useRemoteOracle,
@@ -227,6 +235,7 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
         || [...target.files].sort((a, b) => a.size - b.size)[0];
       const own = await runSaveJob(job({ operation: 'decrypt', inputs: await pcStore.inputs(target.id, reference.file) }));
       temps.push(own.temporaryId);
+      say('قريت ملف المنطقة وحسابك ✓', 1);
       const ownSave = await decryptedRoot(own.workspace, signal);
       const keystone = await fs.readFile(path.join(ownSave.root, 'sce_sys', 'keystone'));
       const accountId = String(ownSave.accountId || '');
@@ -243,6 +252,7 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
           const opened = await runSaveJob(job({ operation: 'decrypt', inputs: [item.file] }));
           temps.push(opened.temporaryId);
           root = (await decryptedRoot(opened.workspace, signal)).root;
+          say(`${step}: انفك تشفيرها ✓`, 1);
         }
         say(`${step}: أربطها بحسابك ومنطقتك…`);
         await fs.writeFile(path.join(root, 'sce_sys', 'keystone'), keystone);
@@ -250,6 +260,7 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
         const result = await temporary('smsm-ready-out-');
         const output = path.join(result.directory, 'result.zip');
         await runSaveJob(job({ operation: 'encrypt', workspace: root, output, accountId, batchSaveName: item.name }));
+        say(`${step}: تشفّرت ✓`, 1);
         const images = path.join(result.directory, 'image');
         await zip(signal, 'extract', output, images);
         const files = (await fs.readdir(images, { withFileTypes: true })).filter(entry => entry.isFile());
@@ -266,6 +277,7 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
           await fs.copyFile(image, path.join(record.folder, item.name), require('node:fs').constants.COPYFILE_EXCL);
           done.push({ name: item.name, replaced: false });
         }
+        say(`${step}: صارت في قائمة الرفع ✓`, 1);
       }
       say(`خلصت! ${done.length} تخزينة جاهزة للرفع.`);
       return { titleId: plan.titleId, entryId: target.id, accountId, done };

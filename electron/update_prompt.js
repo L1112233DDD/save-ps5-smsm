@@ -4,7 +4,7 @@
   else root.UpdatePrompt = api;
 })(typeof window === 'object' ? window : globalThis, function build() {
   // Function = Update Prompt
-  function create(document, { canPresent = () => true, beforePresent, onDownload, storage, text = value => value } = {}) {
+  function create(document, { canPresent = () => true, beforePresent, onDownload, storage, text = value => value, autoStart = false } = {}) {
     const view = document.defaultView;
     const dialog = document.getElementById('updateRequiredDialog');
     const versions = document.getElementById('updateRequiredVersions');
@@ -46,6 +46,7 @@
       if (!ready()) { schedule(); return; }
       if (timer !== null) { view.clearTimeout(timer); timer = null; }
       display(); dialog.showModal();
+      if (autoStart) openDownload();
     }
     // Function = Prepare Update
     function present() {
@@ -71,8 +72,12 @@
       downloading = true; download.disabled = true;
       message.textContent = text('Opening the official download link…');
       try {
-        await onDownload(offered.downloadUrl);
-        if (!disposed && pending === offered) message.textContent = text('The download link is open. Install the update and restart when ready.');
+        const outcome = await onDownload(offered.downloadUrl);
+        if (!disposed && pending === offered) {
+          message.textContent = outcome === 'installing'
+            ? text('Installing the update. The app will close and open again by itself…')
+            : text('The download link is open. Install the update and restart when ready.');
+        }
       } catch (error) {
         if (!disposed && pending === offered) message.textContent = `${text('Could not open the download link')}: ${error.message}`;
       } finally {

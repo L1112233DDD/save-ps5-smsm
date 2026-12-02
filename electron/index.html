@@ -255,6 +255,11 @@
             <section id="smsmReadyCard" class="card smsm-ready-card" data-i18n-skip>
               <h3>إضافة تخزينة جاهزة</h3>
               <p class="hint">عندك تخزينة معدّلة جاهزة (مثل تخزينة بلاتينيوم)؟ حطها هنا كاملة مثل ما وصلتك، والبرنامج يفرزها ويربطها بحسابك ويجهزها للرفع.</p>
+              <div id="smsmReadyProgress" class="smsm-progress" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="smsm-progress-head"><span id="smsmReadyProgressLabel">أجهّز…</span><strong id="smsmReadyProgressPercent">0%</strong></div>
+                <div class="smsm-progress-track"><div id="smsmReadyProgressFill" class="smsm-progress-fill"></div></div>
+                <p class="hint">لا تقفل البرنامج لين يخلص.</p>
+              </div>
               <div id="smsmReadyDrop" class="smsm-ready-drop">
                 <span class="smsm-ready-drop-text">اسحب ملف التخزينة أو مجلدها وأفلته هنا</span>
                 <div class="button-row">
@@ -547,6 +552,7 @@
     <p id="updateRequiredDescription">Download the latest version now, or choose Download Later to continue this session.</p>
     <h3 id="updateRequiredNotesHeading">Release notes</h3>
     <div id="updateRequiredNotes" class="update-release-notes" role="region" aria-labelledby="updateRequiredNotesHeading" tabindex="0"></div>
+    <progress id="updateRequiredProgress" class="smsm-update-progress" max="100" value="0" hidden></progress>
     <p id="updateRequiredStatus" class="modal-hint" role="status" aria-live="polite"></p>
     <div class="modal-actions">
       <button id="updateRequiredDownload" class="btn-primary" type="button" autofocus>Download update</button>
