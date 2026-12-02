@@ -517,6 +517,8 @@ def save_account_id(value):
 
 def read_users(db):
     columns = {row[1] for row in db.execute("PRAGMA table_info(user_info_tbl)")}
+    if not columns:
+        return []
     account = "account_id" if "account_id" in columns else "NULL"
     users = []
     for user_id, user_name, login_id, online_id, account_id in db.execute(

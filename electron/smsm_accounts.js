@@ -112,8 +112,16 @@
     try { for (const user of (typeof cmpLocalUsers !== 'undefined' && Array.isArray(cmpLocalUsers) ? cmpLocalUsers : [])) add(user.id, user.name, user.accountId); } catch {}
     for (const option of $('localUserSelect')?.options || []) if (option.value) add(option.value, /^(.+) \(/.exec(option.textContent)?.[1]);
     for (const option of $('cmpUserSelect')?.options || []) if (option.value) add(option.value, /^(.+) · /.exec(option.textContent)?.[1]);
+    // Save folders can be named by the account number (16 characters) instead of the
+    // console user (8 characters): show them as the same person, with the person's name.
+    for (const [id, user] of [...map]) {
+      if (!HEX.test(id)) continue;
+      const owner = [...map.values()].find(other => other !== user && other.accountId === id);
+      if (owner) map.delete(id);
+      else user.accountId = id;
+    }
     const list = [...map.values()];
-    try { localStorage.setItem(USERS, JSON.stringify(list.slice(0, 64))); } catch {}
+    try { localStorage.setItem(USERS, JSON.stringify(list.filter(user => !HEX.test(user.id)).slice(0, 64))); } catch {}
     for (const user of list) if (user.accountId) link(user.accountId, user.id);
     scheduleSync(list);
     return list;
@@ -143,35 +151,41 @@
       if (latest) apply(latest);
     }
   }
-  const userLabel = user => user.name || nameOf(accountOfOwner(user.id)) || `مستخدم ${user.id}`;
+  const userLabel = user => user.name || nameOf(user.accountId) || nameOf(accountOfOwner(user.id)) || `مستخدم ${user.id}`;
+  // The person behind any id (console user id or account number).
+  const personOf = (id, list = users()) => list.find(user => user.id === id || (id && user.accountId === id));
+  const idsOf = user => [user.id, user.accountId].filter(Boolean);
   const PICKED = 'smsm.ps5User';
   function picked() { try { return localStorage.getItem(PICKED) || ''; } catch { return ''; } }
   // The user the whole app follows: the one picked, else the selected account's user, else the first one.
   function preferred(list = users()) {
-    const ids = list.map(user => user.id);
-    if (ids.includes(picked())) return picked();
-    const owner = !state.useCurrent && state.selectedId ? ownerOf(state.selectedId) : '';
-    if (ids.includes(owner)) return owner;
+    const chosen = personOf(picked(), list);
+    if (chosen) return chosen.id;
+    const owner = !state.useCurrent && state.selectedId ? personOf(state.selectedId, list) || personOf(ownerOf(state.selectedId), list) : null;
+    if (owner) return owner.id;
     // Otherwise the first user that already has saves on this PC.
-    const withSaves = [...($('localUserSelect')?.options || [])].map(option => option.value).find(id => id && ids.includes(id));
-    return withSaves || ids[0] || '';
+    for (const option of $('localUserSelect')?.options || []) {
+      const person = option.value && personOf(option.value, list);
+      if (person) return person.id;
+    }
+    return list[0]?.id || '';
   }
   function currentUser() { return preferred(); }
   let settled = '';
   // Keep the original filter (and, on the local files page, its user list) on the preferred user.
   function enforce() {
-    const target = preferred();
+    const list = users();
+    const person = personOf(preferred(list), list);
     const source = filterSelect();
-    if (!target || !source || source.disabled) return;
+    if (!person || !source || source.disabled) return;
     const page = currentPage();
-    if (page === 'library') {
-      const local = $('localUserSelect');
-      if (local && !hasOption(local, target)) {
-        const user = users().find(item => item.id === target);
-        local.append(new Option(user ? userLabel(user) : target, target));
-      }
-    }
-    if (!hasOption(source, target) || source.value === target) return;
+    const local = $('localUserSelect');
+    if (page === 'library' && local && !idsOf(person).some(id => hasOption(local, id))) local.append(new Option(userLabel(person), person.id));
+    // Use the id the saves on this page are filed under (folder by user or by account number).
+    const filed = page === 'library' ? [...(local?.options || [])].map(option => option.value) : [];
+    const ids = idsOf(person).filter(id => hasOption(source, id));
+    const target = ids.find(id => filed.includes(id)) || ids[0];
+    if (!target || source.value === target) return;
     const key = `${page}:${target}`;
     if (settled === key) return;
     settled = key;
@@ -207,10 +221,12 @@
     }
     enforce();
     setTimeout(() => { enforce(); renderUsers(); }, 400);
+    const person = personOf(id);
+    const ids = person ? idsOf(person) : [id];
     const upload = $('userSelect');
-    const match = upload && [...upload.options].find(option => option.value.toLowerCase() === id);
+    const match = upload && [...upload.options].find(option => ids.includes(option.value.toLowerCase()));
     if (match) { upload.value = match.value; upload.dispatchEvent(new Event('change')); }
-    const account = accountOfOwner(id);
+    const account = person?.accountId || accountOfOwner(id);
     if (account && state.accounts.some(item => item.id === account) && select.value !== account) {
       select.value = account;
       select.dispatchEvent(new Event('change'));
@@ -232,11 +248,14 @@
     try { if (typeof savedAccounts !== 'undefined') savedAccounts?.reload?.(); } catch {}
   }
 
-  function showUser(owner) {
-    const source = filterSelect();
-    if (!owner || !source || source.disabled || !hasOption(source, owner) || source.value === owner) return;
-    source.value = owner;
-    source.dispatchEvent(new Event('change'));
+  // Choosing an account also shows that person's saves.
+  function showUser(accountId) {
+    const person = personOf(accountId) || personOf(ownerOf(accountId));
+    if (!person) return;
+    try { localStorage.setItem(PICKED, person.id); } catch {}
+    settled = '';
+    enforce();
+    renderUsers();
   }
 
   select.addEventListener('change', async () => {
@@ -244,7 +263,7 @@
     select.disabled = true;
     try {
       apply(id ? await bridge.select(id) : await bridge.setUseCurrent(true));
-      if (id) showUser(ownerOf(id));
+      if (id) showUser(id);
     } catch (failure) { say(clean(failure)); render(); }
     finally { select.disabled = false; }
   });
@@ -317,7 +336,8 @@
     ownerOf,
     learn,
     reload: load,
-    consoleUsers: () => users().map(user => ({ id: user.id, name: userLabel(user) })),
+    // Every id a person's saves may be filed under (the original filter list is hidden).
+    consoleUsers: () => users().flatMap(user => idsOf(user).map(id => ({ id, name: userLabel(user) }))),
   };
   window.SmsmAccounts = api;
   load();
