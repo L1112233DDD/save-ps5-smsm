@@ -282,6 +282,10 @@
                   <button id="smsmReadyFolderBtn" class="secondary" type="button">اختر مجلد</button>
                 </div>
               </div>
+              <div id="smsmCatalog" class="smsm-catalog" hidden>
+                <h4>تخزينات سمسم الجاهزة</h4>
+                <ul id="smsmCatalogList" class="smsm-catalog-list"></ul>
+              </div>
             </section>
             <section class="card">
               <div class="section-heading">
@@ -669,6 +673,10 @@
       <p>التخزينات اللي لقيتها:</p>
       <ul id="smsmReadyList" class="smsm-ready-list"></ul>
       <div id="smsmReadyWarnings" class="smsm-ready-warning" hidden></div>
+      <label id="smsmReadyAllSlotsRow" class="smsm-ready-allslots" hidden>
+        <input id="smsmReadyAllSlots" type="checkbox">
+        <span><strong>تخزينة بلات؟</strong> حط التقدم الجديد في كل خاناتك بعد (<bdi id="smsmReadyAllSlotsCount">0</bdi> خانة زيادة)، عشان أي حفظ تفتحه اللعبة يكون هو.</span>
+      </label>
       <label id="smsmReadyAccountRow">نربطها على أي حساب؟ <select id="smsmReadyAccount"></select></label>
       <label id="smsmReadyTargetRow" hidden>لأي مستخدم؟ <select id="smsmReadyTarget"></select></label>
       <p class="modal-hint">يحتاج إنترنت، وكل تخزينة تاخذ دقيقة أو أكثر.</p>

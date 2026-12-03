@@ -279,4 +279,4 @@ async function installUpdate({ app, url, proxyUrl, fetchRemote, onProgress = () 
   return true;
 }
 
-module.exports = { installUpdate, installerName, patchUrls, tryPatch, preparePatch, applyPatch, prepareQuietUpdate, applyQuietUpdateOnQuit, applyQuietUpdateNow, SCRIPT, PATCH_SCRIPT };
+module.exports = { download, sha256File, installUpdate, installerName, patchUrls, tryPatch, preparePatch, applyPatch, prepareQuietUpdate, applyQuietUpdateOnQuit, applyQuietUpdateNow, SCRIPT, PATCH_SCRIPT };

@@ -7,6 +7,7 @@
   const $ = id => document.getElementById(id);
   const drop = $('smsmReadyDrop');
   let plan = null;
+  let platinumNext = false; // the next plan comes from a platinum save in SMSM's list
 
   const clean = error => String(error?.message || error || '')
     .replace(/^Error invoking remote method '[^']+':\s*/, '').replace(/^Error:\s*/, '');
@@ -59,6 +60,11 @@
       ...accounts.accounts.map(account => new Option(account.name || account.id, account.id)));
     accountSelect.value = accounts.chosenId || '';
     $('smsmReadyAccountRow').hidden = !accounts.accounts.length;
+    // Platinum mode: only offered when the user has other slots of the same kind.
+    $('smsmReadyAllSlotsRow').hidden = !summary.extraSlots;
+    $('smsmReadyAllSlotsCount').textContent = String(summary.extraSlots || 0);
+    $('smsmReadyAllSlots').checked = Boolean(summary.extraSlots && platinumNext);
+    platinumNext = false;
     $('smsmReadyResult').hidden = true;
     $('smsmReadyPlanBox').hidden = false;
     $('smsmReadyStart').hidden = false;
@@ -87,7 +93,10 @@
       progress(0, 'أبدأ…');
       card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       try {
-        return await window.saveEditor.readyApply({ planId: current.planId, entryId: $('smsmReadyTarget').value, accountId: $('smsmReadyAccount').value, ...saveJobOptions() });
+        return await window.saveEditor.readyApply({
+          planId: current.planId, entryId: $('smsmReadyTarget').value, accountId: $('smsmReadyAccount').value,
+          fillAllSlots: !$('smsmReadyAllSlotsRow').hidden && $('smsmReadyAllSlots').checked, ...saveJobOptions(),
+        });
       } catch (error) {
         myStatus(clean(error)); myLog(`Error: ${clean(error)}`);
         return null;
@@ -103,12 +112,51 @@
     myStatus(`خلصت! ${result.done.length} تخزينة جاهزة. روح «رفع» وارفعها للجهاز.`);
     for (const item of result.done) myLog(`${item.name}: ${item.replaced ? `replaced (backup: ${item.backup})` : 'added'}`);
     $('smsmReadyPlanBox').hidden = true;
-    $('smsmReadyResult').textContent = `تمّت ${result.done.length} تخزينة وربطناها على «${linkedName}». نسخك القديمة محفوظة احتياط. الحين روح «رفع» واختر اللعبة وارفعها للبلايستيشن.`;
+    const skipped = result.skipped?.length ? ` ما قدرت أحط التقدم في ${result.skipped.length} خانة، فبقت مثل ما هي.` : '';
+    $('smsmReadyResult').textContent = `تمّت ${result.done.length} تخزينة وربطناها على «${linkedName}». نسخك القديمة محفوظة احتياط.${skipped} الحين روح «رفع» واختر اللعبة وارفعها للبلايستيشن. ولا تنسى تحذف حفظ اللعبة القديم من البلايستيشن قبل النقل.`;
     $('smsmReadyResult').hidden = false;
     $('smsmReadyGoUpload').hidden = false;
     $('smsmReadyClose').textContent = 'تمام';
     dialog.showModal();
   }
+
+  // ── SMSM's own ready-made saves ──
+  async function loadCatalog() {
+    let list = [];
+    try { list = await window.saveEditor.readyCatalog?.() || []; } catch {}
+    $('smsmCatalog').hidden = !list.length;
+    $('smsmCatalogList').replaceChildren(...list.map(entry => {
+      const row = document.createElement('li');
+      const text = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = `${entry.game} — ${entry.name}`;
+      const meta = document.createElement('span');
+      meta.className = 'hint';
+      meta.textContent = `${entry.titleId} · ${(entry.size / 1048576).toFixed(0)} ميقا${entry.note ? ` · ${entry.note}` : ''}`;
+      text.append(title, meta);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn-primary';
+      button.textContent = 'أضفها';
+      button.addEventListener('click', () => addFromCatalog(entry));
+      row.append(text, button);
+      return row;
+    }));
+  }
+
+  async function addFromCatalog(entry) {
+    const file = await runMyOperation(async () => {
+      myStatus(`أنزّل ${entry.name}…`);
+      progress(0, `أنزّل ${entry.name}…`);
+      try { return await window.saveEditor.readyDownload(entry.id, saveJobOptions().proxyUrl || ''); }
+      catch (error) { progressDone(); myStatus(clean(error)); myLog(`Error: ${clean(error)}`); return null; }
+    });
+    if (!file) return;
+    progressDone();
+    platinumNext = Boolean(entry.platinum);
+    await open(file);
+  }
+  void loadCatalog();
 
   $('smsmReadyZipBtn').addEventListener('click', async () => open(await window.saveEditor.readyChoose('zip')));
   $('smsmReadyFolderBtn').addEventListener('click', async () => open(await window.saveEditor.readyChoose('folder')));

@@ -114,6 +114,8 @@ contextBridge.exposeInMainWorld('saveEditor', {
   readyPlan: path => ipcRenderer.invoke('smsm:ready-plan', path),
   readyApply: options => ipcRenderer.invoke('smsm:ready-apply', options),
   readyCancel: id => ipcRenderer.invoke('smsm:ready-cancel', id),
+  readyCatalog: () => ipcRenderer.invoke('smsm:ready-catalog'),
+  readyDownload: (id, proxyUrl) => ipcRenderer.invoke('smsm:ready-download', id, proxyUrl),
   chooseWorkspace: () => ipcRenderer.invoke('save-editor:choose-workspace'),
   chooseOutput: (defaultPath) => ipcRenderer.invoke('save-editor:choose-output', defaultPath),
   localFile: (options) => ipcRenderer.invoke('save-editor:local-file', options),

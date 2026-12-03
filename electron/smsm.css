@@ -493,3 +493,23 @@ body[data-layout] .main > .smsm-account-panel .smsm-account-row > select { width
   body[data-layout] .sidebar { grid-template-areas: "brand console" "nav nav"; }
   body[data-layout] .main > .smsm-account-panel { margin: 10px 14px 0; }
 }
+
+/* ── 1.1.25: SMSM's ready-made saves list + platinum (all slots) option ── */
+.smsm-catalog { margin-top: 14px; padding-top: 12px; border-top: 1px solid #2c2c2f; }
+.smsm-catalog h4 { margin: 0 0 8px; font-size: 14px; color: var(--smsm-gold, #f5c542); }
+.smsm-catalog-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.smsm-catalog-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border-radius: 12px; border: 1px solid #2c2c2f;
+  background: linear-gradient(180deg, var(--smsm-surface-2, #212124), var(--smsm-surface, #19191b));
+}
+.smsm-catalog-list li > div { display: grid; gap: 2px; min-width: 0; }
+.smsm-catalog-list li .hint { margin: 0; overflow-wrap: anywhere; }
+.smsm-catalog-list li button { flex: 0 0 auto; }
+.smsm-ready-allslots {
+  display: flex; align-items: flex-start; gap: 10px; margin: 10px 0; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid rgba(245, 197, 66, 0.45); background: rgba(245, 197, 66, 0.08); cursor: pointer;
+}
+.smsm-ready-allslots input { margin-top: 3px; flex: 0 0 auto; accent-color: #f5c542; }
+dialog.smsm-ready-modal label.smsm-ready-allslots { display: flex; flex-direction: row; align-items: flex-start; text-align: start; }
+dialog.smsm-ready-modal label.smsm-ready-allslots input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }

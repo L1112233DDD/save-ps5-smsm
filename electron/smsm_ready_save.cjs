@@ -84,6 +84,38 @@ async function describeDecrypted(root, signal) {
 
 function sameName(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
 
+// Function = Split a save slot name (sdimg_SAVEDATASARC0003 -> family + progress file name)
+// The current-save file (sce_sdmemory) is not a slot.
+const SLOT = /^(sdimg_.*?)(\d{2,})$/i;
+function slotParts(name) {
+  const text = String(name || '');
+  const match = text.match(SLOT);
+  if (!match || text.toLowerCase() === MEMORY) return null;
+  return { prefix: match[1].toLowerCase(), inner: text.replace(/^sdimg_(?:SAVEDATA)?/i, '') };
+}
+
+// Function = The user's slots that are the same kind as a slot in the package but not in it
+function extraSlots(items, files) {
+  const prefixes = new Set(items.map(item => slotParts(item.name)?.prefix).filter(Boolean));
+  const taken = new Set(items.map(item => item.name.toLowerCase()));
+  return files
+    .filter(file => !taken.has(file.file.toLowerCase()) && prefixes.has(slotParts(file.file)?.prefix))
+    .sort((a, b) => a.file.localeCompare(b.file));
+}
+
+// Function = Find the progress file inside an opened slot
+// GTA VI keeps it as <slot>/SARC0003; otherwise use the only file that is not save metadata.
+async function progressFile(root, name) {
+  const parts = slotParts(name);
+  if (parts) {
+    const named = path.join(root, parts.inner);
+    try { if ((await fs.stat(named)).isFile()) return named; } catch {}
+  }
+  const entries = (await fs.readdir(root, { withFileTypes: true }))
+    .filter(entry => entry.isFile() && !/^chives\./i.test(entry.name));
+  return entries.length === 1 ? path.join(root, entries[0].name) : null;
+}
+
 // Function = Short Arabic text for a GarlicSaves job status
 function serverStatus(message) {
   const text = String(message || '');
@@ -155,6 +187,8 @@ function summary(planId, plan, titleName) {
     targets: plan.targets.map(entry => ({ id: entry.id, owner: entry.owner })),
     hasMemory: plan.hasMemory,
     warnings: plan.warnings,
+    // How many of the user's other slots platinum mode would also fill.
+    extraSlots: extraSlots(plan.items, target.files).length,
     items: plan.items.map(item => ({
       name: item.name,
       kind: item.kind,
@@ -168,6 +202,21 @@ async function decryptedRoot(workspace, signal) {
   const inspected = await inspectExternalWorkspace(workspace, signal);
   if (inspected.saves.length !== 1) throw new Error('نتيجة الفك فيها أكثر من تخزينة.');
   return inspected.saves[0];
+}
+
+// Function = Read the list of SMSM's own ready-made saves
+function readCatalog() {
+  try {
+    const list = JSON.parse(require('node:fs').readFileSync(path.join(__dirname, 'smsm_saves_catalog.json'), 'utf8'));
+    return Array.isArray(list) ? list.filter(item => item && typeof item.id === 'string'
+      && /^https:\/\/(?:raw\.githubusercontent\.com|github\.com)\/L1112233DDD\/save-ps5-smsm\//.test(item.url || '')
+      && /^[0-9a-f]{64}$/.test(item.sha256 || '')) : [];
+  } catch { return []; }
+}
+
+// Function = Where downloaded SMSM saves are kept (the app's own data folder)
+function downloadsRoot() {
+  try { return require('electron').app.getPath('userData'); } catch { return require('node:os').tmpdir(); }
 }
 
 function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOperation, jobOptions, runSaveJob, zip, titleName }) {
@@ -218,12 +267,49 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
 
   ipcMain.handle('smsm:ready-cancel', (_event, planId) => dropPlan(planId));
 
+  // SMSM's own ready-made saves: a list shipped with the app, downloaded on demand.
+  ipcMain.handle('smsm:ready-catalog', () => readCatalog().map(({ url, sha256, ...entry }) => entry));
+
+  ipcMain.handle('smsm:ready-download', (event, id, proxyUrl = '') => saveOperation(event, async signal => {
+    const entry = readCatalog().find(item => item.id === id);
+    if (!entry) throw new Error('هذي التخزينة مو موجودة في قائمة سمسم.');
+    const { download, sha256File } = require('./smsm_auto_update.cjs');
+    const { fetchRemote } = require('./proxy.cjs');
+    const folder = path.join(downloadsRoot(), 'smsm-saves');
+    await fs.mkdir(folder, { recursive: true });
+    const file = path.join(folder, `${entry.id}.zip`);
+    // Reuse a copy that was already downloaded and still matches.
+    if (await exists(file) && await sha256File(file) === entry.sha256) return file;
+    const temp = `${file}.part`;
+    const send = message => {
+      if (event.sender.isDestroyed()) return;
+      event.sender.send('save-editor:event', { type: 'smsm-progress', label: message.label, percent: message.percent });
+    };
+    send({ label: `أنزّل ${entry.name}…`, percent: 0 });
+    await download(entry.url, temp, {
+      fetchRemote: (url, options, proxy) => fetchRemote(url, { ...options, signal }, proxy), proxyUrl,
+      onProgress: ({ percent }) => send({ label: `أنزّل ${entry.name}…`, percent }),
+    });
+    signal.throwIfAborted();
+    if (await sha256File(temp) !== entry.sha256) {
+      await fs.rm(temp, { force: true });
+      throw new Error('الملف اللي نزل مو نفس تخزينة سمسم (البصمة غلط). جرّب مرة ثانية.');
+    }
+    await fs.rm(file, { force: true });
+    await fs.rename(temp, file);
+    return file;
+  }));
+
   ipcMain.handle('smsm:ready-apply', (event, options = {}) => saveOperation(event, async signal => {
     const plan = plans.get(options.planId);
     if (!plan || plan.sender !== event.sender) throw new Error('اختر التخزينة الجاهزة من جديد.');
     const target = plan.targets.find(entry => entry.id === options.entryId) || plan.targets[0];
-    // Progress: reading your own save = 1 step; each save = decrypt (if encrypted) + encrypt + store.
-    const totalSteps = 1 + plan.items.reduce((sum, item) => sum + (item.kind === 'encrypted' ? 3 : 2), 0);
+    // Platinum mode: the user's other save slots of the same kind also get the package's progress,
+    // so whichever slot the game loads first is the new one.
+    const extra = options.fillAllSlots ? extraSlots(plan.items, target.files) : [];
+    // Progress: reading your own save = 1 step; each save = decrypt (if encrypted) + encrypt + store;
+    // each extra slot = decrypt + encrypt + store.
+    const totalSteps = 1 + plan.items.reduce((sum, item) => sum + (item.kind === 'encrypted' ? 3 : 2), 0) + extra.length * 3;
     let stepsDone = 0;
     let lastLabel = '';
     const percent = () => Math.min(100, Math.round((stepsDone / totalSteps) * 100));
@@ -268,11 +354,39 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
       const accountId = /^[0-9a-f]{16}$/.test(chosen) ? chosen : ownAccountId;
       if (!/^[0-9a-f]{16}$/i.test(accountId)) throw new Error('ما قدرت أقرأ رقم حسابك من تخزينتك الأصلية.');
 
-      // 2) Encrypt every save one at a time.
+      // Encrypt one opened save to the user's account and put it in the upload folder.
       const done = [];
+      const store = async (root, name, step) => {
+        say(`${step}: أشفّرها…`);
+        const result = await temporary('smsm-ready-out-');
+        const output = path.join(result.directory, 'result.zip');
+        await runSaveJob(job({ operation: 'encrypt', workspace: root, output, accountId, batchSaveName: name }));
+        say(`${step}: تشفّرت ✓`, 1);
+        const images = path.join(result.directory, 'image');
+        await zip(signal, 'extract', output, images);
+        const files = (await fs.readdir(images, { withFileTypes: true })).filter(entry => entry.isFile());
+        if (files.length !== 1) throw new Error('نتيجة التشفير غير متوقعة.');
+        const image = path.join(images, files[0].name);
+        const current = (await pcStore.inventory()).entries.find(entry => entry.id === target.id);
+        const existing = current?.files.find(file => sameName(file.file, name));
+        say(`${step}: أحطها في قائمة الرفع…`);
+        if (existing) {
+          const replaced = await pcStore.replace(target.id, existing.file, image);
+          done.push({ name, replaced: true, backup: replaced.backup });
+        } else {
+          const { record } = await pcStore.selectedTitle(target.id);
+          await fs.copyFile(image, path.join(record.folder, name), require('node:fs').constants.COPYFILE_EXCL);
+          done.push({ name, replaced: false });
+        }
+        say(`${step}: صارت في قائمة الرفع ✓`, 1);
+      };
+
+      // 2) Encrypt every save one at a time.
+      const allSteps = total + extra.length;
+      const slotData = new Map(); // slot prefix -> progress file of the package
       for (const [index, item] of plan.items.entries()) {
         signal.throwIfAborted();
-        const step = `(${index + 1} من ${total}) ${item.name}`;
+        const step = `(${index + 1} من ${allSteps}) ${item.name}`;
         let root = item.root;
         if (item.kind === 'encrypted') {
           say(`${step}: أفك تشفيرها…`);
@@ -281,33 +395,36 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
           root = (await decryptedRoot(opened.workspace, signal)).root;
           say(`${step}: انفك تشفيرها ✓`, 1);
         }
+        const slot = slotParts(item.name);
+        if (extra.length && slot && !slotData.has(slot.prefix)) {
+          const file = await progressFile(root, item.name);
+          if (file) slotData.set(slot.prefix, await fs.readFile(file));
+        }
         say(`${step}: أربطها بحسابك ومنطقتك…`);
         await fs.writeFile(path.join(root, 'sce_sys', 'keystone'), keystone);
-        say(`${step}: أشفّرها…`);
-        const result = await temporary('smsm-ready-out-');
-        const output = path.join(result.directory, 'result.zip');
-        await runSaveJob(job({ operation: 'encrypt', workspace: root, output, accountId, batchSaveName: item.name }));
-        say(`${step}: تشفّرت ✓`, 1);
-        const images = path.join(result.directory, 'image');
-        await zip(signal, 'extract', output, images);
-        const files = (await fs.readdir(images, { withFileTypes: true })).filter(entry => entry.isFile());
-        if (files.length !== 1) throw new Error('نتيجة التشفير غير متوقعة.');
-        const image = path.join(images, files[0].name);
-        const current = (await pcStore.inventory()).entries.find(entry => entry.id === target.id);
-        const existing = current?.files.find(file => sameName(file.file, item.name));
-        say(`${step}: أحطها في قائمة الرفع…`);
-        if (existing) {
-          const replaced = await pcStore.replace(target.id, existing.file, image);
-          done.push({ name: item.name, replaced: true, backup: replaced.backup });
-        } else {
-          const { record } = await pcStore.selectedTitle(target.id);
-          await fs.copyFile(image, path.join(record.folder, item.name), require('node:fs').constants.COPYFILE_EXCL);
-          done.push({ name: item.name, replaced: false });
-        }
-        say(`${step}: صارت في قائمة الرفع ✓`, 1);
+        await store(root, item.name, step);
+      }
+
+      // 3) Platinum mode: copy the new progress into the user's other slots.
+      const skipped = [];
+      for (const [index, file] of extra.entries()) {
+        signal.throwIfAborted();
+        const step = `(${total + index + 1} من ${allSteps}) ${file.file}`;
+        const data = slotData.get(slotParts(file.file).prefix);
+        if (!data) { skipped.push(file.file); stepsDone += 3; continue; }
+        say(`${step}: أفتح خانتك…`);
+        const opened = await runSaveJob(job({ operation: 'decrypt', inputs: await pcStore.inputs(target.id, file.file) }));
+        temps.push(opened.temporaryId);
+        const root = (await decryptedRoot(opened.workspace, signal)).root;
+        say(`${step}: انفتحت ✓`, 1);
+        const own = await progressFile(root, file.file);
+        if (!own) { skipped.push(file.file); stepsDone += 2; continue; }
+        say(`${step}: أحط فيها التقدم الجديد…`);
+        await fs.writeFile(own, data);
+        await store(root, file.file, step);
       }
       say(`خلصت! ${done.length} تخزينة جاهزة للرفع.`);
-      return { titleId: plan.titleId, entryId: target.id, owner: target.owner, accountId, ownAccountId, done };
+      return { titleId: plan.titleId, entryId: target.id, owner: target.owner, accountId, ownAccountId, done, skipped };
     } finally {
       for (const id of temps) await temporaryStore.release(id).catch(() => {});
       await dropPlan(options.planId);
@@ -315,4 +432,4 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
   }));
 }
 
-module.exports = { registerReadySave, buildPlan, collectPieces, serverStatus };
+module.exports = { registerReadySave, buildPlan, collectPieces, serverStatus, slotParts, extraSlots, progressFile, readCatalog };
