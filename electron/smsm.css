@@ -512,4 +512,11 @@ body[data-layout] .main > .smsm-account-panel .smsm-account-row > select { width
 }
 .smsm-ready-allslots input { margin-top: 3px; flex: 0 0 auto; accent-color: #f5c542; }
 dialog.smsm-ready-modal label.smsm-ready-allslots { display: flex; flex-direction: row; align-items: flex-start; text-align: start; }
-dialog.smsm-ready-modal label.smsm-ready-allslots input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+dialog.smsm-ready-modal label.smsm-ready-allslots input[type="checkbox"],
+dialog.smsm-ready-modal label.smsm-ready-allslots input[type="radio"] { width: 18px; height: 18px; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+/* 1.1.26: ready save asks plain vs platinum transfer */
+.smsm-ready-mode { margin: 10px 0; }
+.smsm-ready-mode-title { margin: 0 0 6px; font-weight: 700; }
+.smsm-ready-mode .smsm-ready-allslots { margin: 6px 0; }
+.smsm-ready-mode .smsm-ready-allslots:has(input:checked) { border-color: #f5c542; background: rgba(245, 197, 66, 0.18); }
+.smsm-ready-mode .smsm-ready-allslots.disabled { opacity: 0.55; cursor: not-allowed; }

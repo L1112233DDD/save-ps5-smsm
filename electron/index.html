@@ -673,10 +673,17 @@
       <p>التخزينات اللي لقيتها:</p>
       <ul id="smsmReadyList" class="smsm-ready-list"></ul>
       <div id="smsmReadyWarnings" class="smsm-ready-warning" hidden></div>
-      <label id="smsmReadyAllSlotsRow" class="smsm-ready-allslots" hidden>
-        <input id="smsmReadyAllSlots" type="checkbox">
-        <span><strong>تخزينة بلات؟</strong> حط التقدم الجديد في كل خاناتك بعد (<bdi id="smsmReadyAllSlotsCount">0</bdi> خانة زيادة)، عشان أي حفظ تفتحه اللعبة يكون هو.</span>
-      </label>
+      <div id="smsmReadyAllSlotsRow" class="smsm-ready-mode" role="radiogroup" aria-label="طريقة النقل">
+        <p class="smsm-ready-mode-title">كيف تبي أنقلها؟</p>
+        <label class="smsm-ready-allslots">
+          <input id="smsmReadyNormal" type="radio" name="smsmReadyMode" value="normal" checked>
+          <span><strong>نقل عادي</strong> — أحط التخزينة مثل ما هي في خاناتها بس، وباقي خاناتك تبقى مثل ما هي.</span>
+        </label>
+        <label class="smsm-ready-allslots" id="smsmReadyAllSlotsLabel">
+          <input id="smsmReadyAllSlots" type="radio" name="smsmReadyMode" value="platinum">
+          <span><strong>نقل بلات</strong> — أحط التقدم الجديد في كل خاناتك بعد (<bdi id="smsmReadyAllSlotsCount">0</bdi> خانة زيادة)، عشان أي حفظ تفتحه اللعبة يكون هو ويطلع لك البلات.<em id="smsmReadyAllSlotsNone" class="hint" hidden> ما عندك خانات ثانية لهالعبة، فالنقل العادي يكفي.</em></span>
+        </label>
+      </div>
       <label id="smsmReadyAccountRow">نربطها على أي حساب؟ <select id="smsmReadyAccount"></select></label>
       <label id="smsmReadyTargetRow" hidden>لأي مستخدم؟ <select id="smsmReadyTarget"></select></label>
       <p class="modal-hint">يحتاج إنترنت، وكل تخزينة تاخذ دقيقة أو أكثر.</p>

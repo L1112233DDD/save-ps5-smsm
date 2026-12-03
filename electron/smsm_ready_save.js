@@ -60,10 +60,15 @@
       ...accounts.accounts.map(account => new Option(account.name || account.id, account.id)));
     accountSelect.value = accounts.chosenId || '';
     $('smsmReadyAccountRow').hidden = !accounts.accounts.length;
-    // Platinum mode: only offered when the user has other slots of the same kind.
-    $('smsmReadyAllSlotsRow').hidden = !summary.extraSlots;
-    $('smsmReadyAllSlotsCount').textContent = String(summary.extraSlots || 0);
-    $('smsmReadyAllSlots').checked = Boolean(summary.extraSlots && platinumNext);
+    // Always ask: plain transfer, or platinum mode (fills every other slot of the same kind).
+    const extra = summary.extraSlots || 0;
+    $('smsmReadyAllSlotsCount').textContent = String(extra);
+    $('smsmReadyAllSlots').disabled = !extra;
+    $('smsmReadyAllSlotsLabel').classList.toggle('disabled', !extra);
+    $('smsmReadyAllSlotsNone').hidden = Boolean(extra);
+    const platinum = Boolean(extra && platinumNext);
+    $('smsmReadyAllSlots').checked = platinum;
+    $('smsmReadyNormal').checked = !platinum;
     platinumNext = false;
     $('smsmReadyResult').hidden = true;
     $('smsmReadyPlanBox').hidden = false;
@@ -95,7 +100,7 @@
       try {
         return await window.saveEditor.readyApply({
           planId: current.planId, entryId: $('smsmReadyTarget').value, accountId: $('smsmReadyAccount').value,
-          fillAllSlots: !$('smsmReadyAllSlotsRow').hidden && $('smsmReadyAllSlots').checked, ...saveJobOptions(),
+          fillAllSlots: !$('smsmReadyAllSlots').disabled && $('smsmReadyAllSlots').checked, ...saveJobOptions(),
         });
       } catch (error) {
         myStatus(clean(error)); myLog(`Error: ${clean(error)}`);
