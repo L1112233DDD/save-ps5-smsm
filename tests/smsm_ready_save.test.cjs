@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { buildPlan } = require('../electron/smsm_ready_save.cjs');
+const { buildPlan, serverStatus } = require('../electron/smsm_ready_save.cjs');
 
 function tree(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'smsm-ready-'));
@@ -46,4 +46,11 @@ test('without the user\'s original save for that game, the plan explains what to
   await assert.rejects(buildPlan(root, inventory(['x']), { extractZip: noZip }), /PPSA99999/);
   const empty = tree(t);
   await assert.rejects(buildPlan(empty.root, inventory(['x']), { extractZip: noZip }), /ما لقيت/);
+});
+
+test('server queue and job states show in Arabic under the current step', () => {
+  assert.equal(serverStatus('decrypt: queued at position 3 of 5'), 'تنتظر دورها في سيرفر garlicsaves (3 من 5)');
+  assert.equal(serverStatus('encrypt: running'), 'السيرفر يشتغل عليها');
+  assert.equal(serverStatus('Downloading the result…'), 'أنزّل النتيجة');
+  assert.equal(serverStatus('Preparing decrypt…'), '');
 });

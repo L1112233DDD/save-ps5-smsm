@@ -84,6 +84,18 @@ async function describeDecrypted(root, signal) {
 
 function sameName(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
 
+// Function = Short Arabic text for a GarlicSaves job status
+function serverStatus(message) {
+  const text = String(message || '');
+  const queued = text.match(/queued at position (\d+) of (\d+)/i);
+  if (queued) return `تنتظر دورها في سيرفر garlicsaves (${queued[1]} من ${queued[2]})`;
+  if (/^(?:decrypt|encrypt|resign): queued/i.test(text)) return 'تنتظر دورها في سيرفر garlicsaves';
+  if (/^(?:decrypt|encrypt|resign): running/i.test(text)) return 'السيرفر يشتغل عليها';
+  if (/^Uploading/i.test(text)) return 'أرفعها للسيرفر';
+  if (/^Downloading the result/i.test(text)) return 'أنزّل النتيجة';
+  return '';
+}
+
 // Function = Build the plan shown to the user before starting
 async function buildPlan(workRoot, inventory, { extractZip, signal }) {
   const found = await collectPieces(workRoot, { extractZip, signal });
@@ -213,18 +225,31 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
     // Progress: reading your own save = 1 step; each save = decrypt (if encrypted) + encrypt + store.
     const totalSteps = 1 + plan.items.reduce((sum, item) => sum + (item.kind === 'encrypted' ? 3 : 2), 0);
     let stepsDone = 0;
+    let lastLabel = '';
+    const percent = () => Math.min(100, Math.round((stepsDone / totalSteps) * 100));
     const say = (message, advance = 0) => {
       stepsDone += advance;
+      lastLabel = message;
       if (event.sender.isDestroyed()) return;
       event.sender.send('save-editor:event', { type: 'status', message });
-      event.sender.send('save-editor:event', {
-        type: 'smsm-progress', label: message, percent: Math.min(100, Math.round((stepsDone / totalSteps) * 100)),
-      });
+      event.sender.send('save-editor:event', { type: 'smsm-progress', label: message, percent: percent() });
     };
-    const job = extra => jobOptions(event, {
+    // Show the GarlicSaves queue and job state under the current step, so a long wait
+    // in the server queue does not look like the app is stuck.
+    const sender = {
+      isDestroyed: () => event.sender.isDestroyed(),
+      send(channel, payload) {
+        event.sender.send(channel, payload);
+        const detail = channel === 'save-editor:event' && payload?.type === 'status' ? serverStatus(payload.message) : '';
+        if (detail && lastLabel) {
+          event.sender.send('save-editor:event', { type: 'smsm-progress', label: `${lastLabel} — ${detail}`, percent: percent() });
+        }
+      },
+    };
+    const job = extra => ({ ...jobOptions(event, {
       serverUrl: options.serverUrl, workerKey: options.workerKey, useRemoteOracle: options.useRemoteOracle,
       proxyUrl: options.proxyUrl, oracleHost: options.oracleHost, platform: 'ps5', ...extra,
-    }, signal);
+    }, signal), sender });
     const temps = [];
     const temporary = async prefix => { const temp = await temporaryStore.create(prefix); temps.push(temp.id); return temp; };
     try {
@@ -290,4 +315,4 @@ function registerReadySave({ ipcMain, dialog, pcStore, temporaryStore, saveOpera
   }));
 }
 
-module.exports = { registerReadySave, buildPlan, collectPieces };
+module.exports = { registerReadySave, buildPlan, collectPieces, serverStatus };
