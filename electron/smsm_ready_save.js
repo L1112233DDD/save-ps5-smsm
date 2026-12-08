@@ -128,7 +128,7 @@
   // ── SMSM's own ready-made saves ──
   async function loadCatalog() {
     let list = [];
-    try { list = await window.saveEditor.readyCatalog?.() || []; } catch {}
+    try { list = (await window.saveEditor.readyCatalog?.() || []).filter(entry => entry.platform !== 'ps4'); } catch {} // PS4 saves go through easy mode
     $('smsmCatalog').hidden = !list.length;
     $('smsmCatalogList').replaceChildren(...list.map(entry => {
       const row = document.createElement('li');

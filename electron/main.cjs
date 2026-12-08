@@ -133,12 +133,12 @@ try {
   const { repairGarbledFolders } = require('./smsm_path_repair.cjs');
   for (const folder of new Set([smsmSettings.output, smsmSettings.assets].filter(Boolean))) repairGarbledFolders(folder, console.log);
 } catch (error) { console.warn('[smsm] folder repair skipped:', error.message); }
-let pairingSessionDirectory;
 
+let pairingSessionDirectory; // only set by older versions; kept for the cleanup on quit
 function pairingSessionRoot() {
-  if (rememberPairing) return app.getPath('userData');
-  pairingSessionDirectory ??= fs.mkdtempSync(path.join(app.getPath('temp'), 'garlic-pairing-'));
-  return pairingSessionDirectory;
+  // Save PS5 SMSM: a PS5 is paired once and stays paired, so pairings always live in the app's own
+  // folder (a temporary folder made the app forget every paired PS5 on the next start).
+  return app.getPath('userData');
 }
 
 // Function = Transfer Guard
@@ -408,7 +408,9 @@ function createMetadata(options, session) {
     fs.mkdirSync(metadataPath(options.output), { recursive: true });
     const generatedMetadata = metadataPath(options.output, 'generated-metadata.db');
     const generatedManifest = metadataPath(options.output, 'generated-upload-manifest.json');
-    if (options.uploadKind === 'external') options.assets = otherDataPath(options.output, `external-save-${Date.now()}`);
+    if (options.uploadKind === 'external' || options.uploadKind === 'external-batch') {
+      options.assets = otherDataPath(options.output, `external-save-${Date.now()}`);
+    }
     const args = [
       '-m', 'poc.dt_metadata',
       '--output', generatedMetadata,
@@ -420,12 +422,21 @@ function createMetadata(options, session) {
     const sourceMetadata = resolveMetadata(options.metadata, options.output);
     if (options.uploadKind === 'external') {
       args.push('--external-image', options.externalImage, '--title-id', options.titleId || '', '--source', sourceMetadata);
+    } else if (options.uploadKind === 'external-batch') {
+      // SMSM easy mode: several PS5 game folders from the PC in one session.
+      const folders = Array.isArray(options.externalFolders) ? options.externalFolders.map(String) : [];
+      if (!folders.length) return reject(new Error('choose at least one game folder'));
+      for (const folder of folders) args.push('--external-dir', folder);
+      args.push('--source', sourceMetadata);
     } else if (options.uploadKind === 'other') {
       args.push('--other', '--source', sourceMetadata);
     } else {
       args.push('--source', sourceMetadata);
       if (options.serverUrl) args.push('--server-url', options.serverUrl);
       if (options.workerKey) args.push('--worker-key', options.workerKey);
+      // Saves downloaded from another PS5: the receiving console's own
+      // metadata supplies the user row and PSN account (SMSM easy mode).
+      if (options.targetMetadata) args.push('--target-metadata', resolveMetadata(options.targetMetadata, options.output));
     }
     const entryIds = Array.isArray(options.entryIds) ? options.entryIds : [];
     for (const entryId of entryIds) args.push('--entry-id', String(entryId));
@@ -833,6 +844,13 @@ ipcMain.handle('local-pc:prepare-upload', (_event, { entryId }) => {
   return pcStore.prepareUpload(entryId);
 });
 ipcMain.handle('local-pc:release-upload', (_event, id) => pcStore.releaseUpload(id));
+// Save PS5 SMSM easy mode.
+require('./smsm_easy.cjs').registerEasyMode({
+  ipcMain, dialog, pcStore,
+  windowFor: event => BrowserWindow.fromWebContents(event.sender),
+  isBusy: () => Boolean(active),
+  getUsers,
+});
 
 ipcMain.handle('local:export', async (_event, { assets, entryId, filename, localSource }) => {
   if (active) throw new Error('stop the active transfer before exporting a local save');

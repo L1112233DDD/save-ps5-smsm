@@ -296,11 +296,20 @@ def optional_save_identity(path, is_directory=False):
         return None
 
 
-def remap_upload_entry(entry, entry_id, source_id=None):
+def remap_upload_entry(entry, entry_id, source_id=None, user_id=None):
+    """Point an upload entry at its new metadata ID, and at user_id's home when given."""
     remapped = json.loads(json.dumps(entry))
     for item in remapped["files"]:
         header = bytearray.fromhex(item["header"])
         struct.pack_into("<I", header, 4, entry_id)
+        if user_id is not None:
+            path = target_path(item["path"], user_id)
+            encoded = path.encode()
+            if len(encoded) >= 1024:
+                raise ValueError(f"save path is too long: {path}")
+            header[276:1300] = bytes(1024)
+            header[276:276 + len(encoded)] = encoded
+            item["path"] = path
         item["header"] = header.hex()
     final_header = bytearray.fromhex(remapped["final_header"])
     struct.pack_into("<I", final_header, 4, entry_id)
@@ -395,6 +404,88 @@ def create_external_save(output, user_id, title_id, image_path, assets, user_nam
     title_id = title_id.upper()
     if not re.fullmatch(r"[A-Z0-9]{9}", title_id):
         raise ValueError("title ID must be exactly 9 letters or digits")
+    entry_id = stage_external_entry(image_path, user_id, title_id, 0x10000, assets)
+    return create_metadata(
+        output, user_id, title_id, entry_id, assets, user_name, manifest_output, source_metadata
+    )
+
+
+def create_external_batch(output, user_id, folders, assets, user_name="user", manifest_output=None, source_metadata=None):
+    """Build one upload of several games, one encrypted save folder per game (SMSM easy mode).
+
+    Each folder holds one game's encrypted save files and is named after its
+    PPSA (PS5) or CUSA (PS4, sdimg_<NAME> + <NAME>.bin) title ID. All games go up in a single Data Transfer session.
+    """
+    user_id = validate_user(user_id, user_name)
+    if not folders:
+        raise ValueError("choose at least one game folder")
+    titles = []
+    for folder in folders:
+        title_id = Path(folder).name.upper()
+        if not re.fullmatch(r"(?:PPSA|CUSA)[0-9]{5}", title_id):
+            raise ValueError(f"{Path(folder).name} is not a game folder (PPSA12345 or CUSA12345)")
+        titles.append(title_id)
+    if len(set(titles)) != len(titles):
+        raise ValueError("the same game was chosen twice")
+    upload_entries = {}
+    rows = []
+    for index, (folder, title_id) in enumerate(zip(folders, titles)):
+        entry_id = stage_external_entry(folder, user_id, title_id, 0x10000 + index, assets)
+        actual_id, entry = load_manifest(assets, entry_id, expected_user_id=user_id)
+        persist_manifest_entry(assets, actual_id, entry)
+        upload_entries[actual_id] = entry
+        total_size = sum(int(item["size"]) for item in entry["files"])
+        if total_size <= 0:
+            raise ValueError("save files must not be empty")
+        rows.append((actual_id, title_id, total_size, backup_size(entry["files"])))
+
+    target_user = find_downloaded_user(source_metadata, user_id)
+    output = Path(output).expanduser()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source_metadata or TEMPLATE, output)
+    db = sqlite3.connect(output)
+    try:
+        for table in ("user_info_tbl", "users_savedata_tbl", "dir_entry_info_tbl", "app_info_tbl",
+                      "app_service_ac_tbl", "app_service_fgc_tbl", "capture_info_tbl"):
+            db.execute(f"DELETE FROM {table}")
+        if target_user:
+            transfer_user = list(target_user)
+            transfer_user[7] = "np"
+            transfer_user[8] = 1
+            transfer_user[9] = 1
+            transfer_user[10] = 0
+            transfer_user[12] = 1
+            transfer_user[13] = 1
+            db.execute("INSERT INTO user_info_tbl VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", transfer_user)
+        else:
+            db.execute(
+                "INSERT INTO user_info_tbl VALUES (?, ?, 0, 0, ?, ?, '', 'np', 1, 1, 0, ?, 1, 1)",
+                (int(user_id, 16), user_name, user_name, user_name, uuid.uuid4().hex[:16]),
+            )
+        now = int(time.time())
+        for entry_id, title_id, total_size, bu_size in rows:
+            db.execute(
+                "INSERT INTO users_savedata_tbl VALUES (?, ?, ?, ?, ?, 1, 1, 0, ?)",
+                (int(user_id, 16), title_id, title_id, total_size, bu_size, now),
+            )
+            db.execute(
+                "INSERT INTO dir_entry_info_tbl VALUES (?, ?, 1, 3, 0, '', '', ?, ?, ?, 0)",
+                (entry_id, f"/user/home/{user_id}/{save_folder(title_id)}/{title_id}/", total_size, total_size, total_size),
+            )
+        db.commit()
+    finally:
+        db.close()
+    write_upload_manifest(manifest_output or output.with_suffix(".manifest.json"), upload_entries)
+    return output
+
+
+def save_folder(title_id):
+    """PS5 games keep saves in savedata_prospero; PS4 games (CUSA) in savedata."""
+    return "savedata" if str(title_id).upper().startswith("CUSA") else "savedata_prospero"
+
+
+def stage_external_entry(image_path, user_id, title_id, entry_id, assets):
+    """Copy one game's encrypted save files into assets as upload entry entry_id."""
     image_path = Path(image_path).expanduser()
     if image_path.is_dir():
         images = sorted(image_path.iterdir(), key=lambda item: item.name)
@@ -408,14 +499,13 @@ def create_external_save(output, user_id, title_id, image_path, assets, user_nam
         raise ValueError("Choose only encrypted save files; manifest.json is reserved")
     if len({image.name.casefold() for image in images}) != len(images):
         raise ValueError("external save filenames must be unique ignoring case")
-    entry_id = 0x10000
     assets = Path(assets).expanduser()
     entry_directory = assets / str(entry_id)
     entry_directory.mkdir(parents=True, exist_ok=True)
     items = []
     for image in images:
         destination = entry_directory / image.name
-        source_path = f"/user/home/{user_id}/savedata_prospero/{title_id}/{image.name}"
+        source_path = f"/user/home/{user_id}/{save_folder(title_id)}/{title_id}/{image.name}"
         encoded_path = source_path.encode()
         if len(encoded_path) >= 1024:
             raise ValueError("external save filename is too long")
@@ -441,9 +531,7 @@ def create_external_save(output, user_id, title_id, image_path, assets, user_nam
         str(entry_id): {"files": items, "final_header": final_header.hex()},
     }
     (entry_directory / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    return create_metadata(
-        output, user_id, title_id, entry_id, assets, user_name, manifest_output, source_metadata
-    )
+    return entry_id
 
 
 def target_path(source_path, user_id):
@@ -530,19 +618,36 @@ def load_selected_manifest(assets, entry_id, source_metadata, user_id):
 
 def create_filtered_metadata(
     output, source_metadata, user_id, user_name, entry_ids, assets, manifest_output=None,
-    server_url=None, worker_key=None,
+    server_url=None, worker_key=None, target_metadata=None,
 ):
-    """Build selected upload catalogue."""
+    """Build selected upload catalogue.
+
+    target_metadata is the receiving console's metadata when the saves were
+    downloaded from another PS5: the user row comes from there, and saves of
+    the same PSN account go up unchanged under the receiving user's home.
+    """
     user_id = validate_user(user_id, user_name)
     if not entry_ids:
         entry_ids = [None]
+    if target_metadata is not None and None in entry_ids:
+        raise ValueError("choose the saves to send to the other PS5")
     upload_entries = {}
     for entry_id in entry_ids:
-        if server_url and worker_key and entry_id is not None:
+        if target_metadata is not None and not (server_url and worker_key):
+            from poc.dt_resign import account_id_hex, entry_owner
+            try:
+                _, owner, _ = entry_owner(source_metadata, entry_id)
+                same = account_id_hex(source_metadata, owner) == account_id_hex(target_metadata, user_id)
+            except Exception as exc:
+                raise ValueError(f"could not compare the PSN accounts: {exc}") from exc
+            if not same:
+                raise ValueError("the receiving user has a different PSN account; turn on online tools to resign")
+        elif server_url and worker_key and entry_id is not None:
             from poc.dt_resign import auto_resign_entry_if_needed
             try:
                 entry_id = auto_resign_entry_if_needed(
-                    assets, source_metadata, entry_id, user_id, server_url, worker_key
+                    assets, source_metadata, entry_id, user_id, server_url, worker_key,
+                    dest_metadata_path=target_metadata,
                 )
             except Exception as exc:
                 raise ValueError(f"auto-resign to {user_id} failed: {exc}") from exc
@@ -557,9 +662,14 @@ def create_filtered_metadata(
     shutil.copyfile(source_metadata, output)
     db = sqlite3.connect(output)
     try:
-        target_user = db.execute(
-            "SELECT * FROM user_info_tbl WHERE user_id = ?", (int(user_id, 16),)
-        ).fetchone()
+        if target_metadata is not None:
+            target_user = find_downloaded_user(target_metadata, user_id)
+            if target_user is None:
+                raise ValueError(f"user {user_id} is not on the receiving PS5; fetch its user list again")
+        else:
+            target_user = db.execute(
+                "SELECT * FROM user_info_tbl WHERE user_id = ?", (int(user_id, 16),)
+            ).fetchone()
         savedata_rows = db.execute("SELECT * FROM users_savedata_tbl").fetchall()
         candidate_rows = db.execute("SELECT * FROM dir_entry_info_tbl WHERE target_type = 3").fetchall()
         matched_rows = {}
@@ -581,7 +691,10 @@ def create_filtered_metadata(
                 raise ValueError(f"multiple selected saves map to metadata entry {matches[0][0]}")
             matched_rows[matches[0][0]] = (actual_id, matches[0])
         upload_entries = {
-            current_id: remap_upload_entry(upload_entries[actual_id], current_id, actual_id)
+            current_id: remap_upload_entry(
+                upload_entries[actual_id], current_id, actual_id,
+                user_id if target_metadata is not None else None,
+            )
             for current_id, (actual_id, _) in matched_rows.items()
         }
         rows = sorted((match for _, match in matched_rows.values()), key=lambda row: row[0])
@@ -672,8 +785,17 @@ def main():
     parser.add_argument("--external-image", type=Path, help="encrypted save container to import")
     parser.add_argument("--server-url", default=None, help="GarlicSaves server URL, for auto-resign on upload")
     parser.add_argument("--worker-key", default=None, help="GarlicSaves worker key, for auto-resign on upload")
+    parser.add_argument("--target-metadata", default=None,
+                        help="receiving console's metadata.db, when the saves came from another PS5")
+    parser.add_argument("--external-dir", type=Path, action="append", default=[],
+                        help="one game's encrypted save folder, named after its PPSA or CUSA title ID (repeatable)")
     args = parser.parse_args()
-    if args.external_image:
+    if args.external_dir:
+        path = create_external_batch(
+            args.output, args.user_id, args.external_dir, args.assets,
+            args.user_name, args.manifest_output, args.source,
+        )
+    elif args.external_image:
         path = create_external_save(
             args.output, args.user_id, args.title_id, args.external_image,
             args.assets, args.user_name, args.manifest_output, args.source,
@@ -689,6 +811,7 @@ def main():
             args.output, args.source, args.user_id, args.user_name,
             args.entry_id, args.assets, args.manifest_output,
             server_url=args.server_url, worker_key=args.worker_key,
+            target_metadata=args.target_metadata,
         )
     else:
         if len(args.entry_id) > 1:

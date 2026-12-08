@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 130" width="260" height="130">
+<rect x="4" y="4" width="252" height="122" rx="12" fill="#2fb34a" stroke="#16702a" stroke-width="5"/>
+<path d="M14 106 Q70 94 130 106 T246 106" stroke="#d9ff4a" stroke-width="4" fill="none"/>
+<text x="130" y="36" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="22" fill="#ffffff">SPRUNK</text>
+<text x="130" y="88" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="44" letter-spacing="3" fill="#ffffff">SMSM 26</text>
+<circle cx="28" cy="20" r="4" fill="#16702a"/><circle cx="232" cy="20" r="4" fill="#16702a"/>
+</svg>

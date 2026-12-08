@@ -140,5 +140,7 @@
 
   window.SmsmGuide = { open };
   const automated = /jsdom/i.test(navigator.userAgent || '') || navigator.webdriver;
-  if (!automated && read(SEEN) !== '1') setTimeout(() => { if (!document.querySelector('dialog[open]')) open(Number(read(STEP)) || 0); }, 1200);
+  // The easy mode (smsm_easy.js) explains each step itself, so the guide only opens by itself in the advanced mode.
+  const easyMode = () => read('smsm.easyMode') !== '0';
+  if (!automated && read(SEEN) !== '1') setTimeout(() => { if (!easyMode() && !document.querySelector('dialog[open]')) open(Number(read(STEP)) || 0); }, 1200);
 })();

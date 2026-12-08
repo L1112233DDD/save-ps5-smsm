@@ -28,14 +28,19 @@ let activeJob = null;
 let jobsClosing = false;
 const externalWorkspaces = new Map();
 
+// A job stuck on the server may never notice the abort: wait a little, then let go of it.
+function stopJob(job, ms = 4000) {
+  job.controller.abort();
+  return Promise.race([job.done, new Promise(resolve => setTimeout(resolve, ms))]).then(() => {
+    if (activeJob === job) activeJob = null;
+  });
+}
+
 // Function Save Shutdown
 async function stopSaveJobs() {
   jobsClosing = true;
   const job = activeJob;
-  if (job) {
-    job.controller.abort();
-    await job.done;
-  }
+  if (job) await stopJob(job);
   await Promise.all([...externalWorkspaces.values()].map(record => record.release()));
 }
 
@@ -902,10 +907,26 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
     const done = new Promise(resolve => { completed = resolve; });
     const job = { controller, done, sender: event.sender };
     activeJob = job;
-    try { return await action(controller.signal); }
+    // Cancel answers at once, even while a server step that ignores the abort is still waiting.
+    const aborted = new Promise((_, reject) => controller.signal.addEventListener('abort', () => reject(cancellationError()), { once: true }));
+    aborted.catch(() => {});
+    const work = action(controller.signal);
+    // The job counts as running (and shutdown waits for it) until its own cleanup has finished.
+    const settled = work.then(() => {}, () => {});
+    try { return await Promise.race([work, aborted]); }
+    catch (error) {
+      // Keep a trace of failed jobs in the app's data folder (smsm-errors.log).
+      try {
+        const file = path.join(require('electron').app.getPath('userData'), 'smsm-errors.log');
+        await fsPromises.appendFile(file, `${new Date().toISOString()} ${error?.stack || error}\n\n`);
+      } catch {}
+      throw error;
+    }
     finally {
-      if (activeJob === job) activeJob = null;
-      completed();
+      settled.then(() => {
+        if (activeJob === job) activeJob = null;
+        completed();
+      });
     }
   }
 
@@ -913,8 +934,7 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
   ipcMain.handle('save-editor:cancel', async event => {
     const job = activeJob;
     if (!job || (job.sender && event?.sender && job.sender !== event.sender)) return false;
-    job.controller.abort();
-    await job.done;
+    await stopJob(job);
     return true;
   });
 

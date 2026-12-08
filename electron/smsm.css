@@ -520,3 +520,219 @@ dialog.smsm-ready-modal label.smsm-ready-allslots input[type="radio"] { width: 1
 .smsm-ready-mode .smsm-ready-allslots { margin: 6px 0; }
 .smsm-ready-mode .smsm-ready-allslots:has(input:checked) { border-color: #f5c542; background: rgba(245, 197, 66, 0.18); }
 .smsm-ready-mode .smsm-ready-allslots.disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ── 1.2.0 easy mode: one screen with big buttons (smsm_easy.js) ── */
+.smsm-easy {
+  position: fixed; inset: 0; z-index: 900; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 18px; padding: 18px 22px 28px;
+  background: radial-gradient(1100px 520px at 85% -12%, #2a2416 0%, transparent 62%), var(--bg, #141416);
+  color: var(--text, #f2f2f4); text-align: right;
+}
+.smsm-easy[hidden] { display: none; }
+.smsm-easy-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px;
+  background: var(--smsm-glass); border: 1px solid var(--smsm-line); border-radius: 22px;
+}
+.smsm-easy-brand { display: flex; align-items: baseline; gap: 12px; }
+.smsm-easy-brand strong { font-size: 20px; color: var(--smsm-gold); }
+.smsm-easy-brand span { font-size: 15px; color: var(--text-3, #bdbdc2); }
+.smsm-easy-ghost {
+  min-height: 38px; padding: 0 16px; border-radius: 12px; font-size: 14.5px; cursor: pointer;
+  background: transparent; color: var(--text, #f2f2f4); border: 1px solid var(--smsm-line);
+}
+.smsm-easy-ghost:hover { border-color: var(--smsm-gold); color: var(--smsm-gold-2); }
+.smsm-easy-home, .smsm-easy-run { width: min(980px, 100%); margin: 0 auto; }
+.smsm-easy-home[hidden], .smsm-easy-run[hidden] { display: none; }
+.smsm-easy-home h1 { margin: 10px 0 6px; font-size: 30px; }
+.smsm-easy-sub { margin: 0 0 20px; font-size: 16px; color: var(--text-3, #bdbdc2); }
+.smsm-easy-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.smsm-easy-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 170px; padding: 22px;
+  text-align: right; cursor: pointer; border-radius: 22px; color: inherit;
+  background: var(--smsm-glass); border: 1px solid var(--smsm-line);
+  box-shadow: inset 0 1px 0 #ffffff12, 0 18px 40px #0005; transition: transform .12s, border-color .12s;
+}
+.smsm-easy-card:hover, .smsm-easy-card:focus-visible { transform: translateY(-2px); border-color: var(--smsm-gold); outline: none; }
+.smsm-easy-icon { font-size: 34px; line-height: 1; }
+.smsm-easy-card strong { font-size: 20px; color: var(--smsm-gold-2); }
+.smsm-easy-card-text { font-size: 15px; line-height: 1.7; color: var(--text-2, #d6d6da); }
+.smsm-easy-run-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.smsm-easy-run-head h2 { margin: 6px 0; font-size: 24px; color: var(--smsm-gold-2); }
+.smsm-easy-steps { list-style: none; margin: 14px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.smsm-easy-steps li {
+  display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; font-size: 13.5px;
+  border: 1px solid var(--smsm-line); color: var(--text-3, #bdbdc2);
+}
+.smsm-easy-dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.2); }
+.smsm-easy-steps li.active { border-color: var(--smsm-gold); color: var(--smsm-gold-2); }
+.smsm-easy-steps li.active .smsm-easy-dot { background: var(--smsm-gold); box-shadow: 0 0 0 4px #ffc83d33; }
+.smsm-easy-steps li.done { color: #9fe0a8; border-color: #2f5a36; }
+.smsm-easy-steps li.done .smsm-easy-dot { background: #5ccf6d; }
+.smsm-easy-steps li.error { color: #ff9b9b; border-color: #6a2b2b; }
+.smsm-easy-steps li.error .smsm-easy-dot { background: #ff6161; }
+.smsm-easy-panel {
+  display: flex; flex-direction: column; gap: 14px; padding: 22px; border-radius: 22px;
+  background: var(--smsm-glass); border: 1px solid var(--smsm-line);
+}
+.smsm-easy-text { margin: 0; font-size: 18px; line-height: 1.7; }
+.smsm-easy-note { margin: 0; font-size: 14.5px; color: var(--text-3, #bdbdc2); line-height: 1.7; }
+.smsm-easy-ps5 { padding: 14px 18px; border-radius: 16px; background: #ffc83d14; border: 1px solid #ffc83d55; }
+.smsm-easy-ps5 strong { font-size: 16px; color: var(--smsm-gold-2); }
+.smsm-easy-ps5 ol { margin: 8px 0 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 16.5px; line-height: 1.7; }
+.smsm-easy-spinner {
+  width: 34px; height: 34px; border-radius: 50%; border: 4px solid #ffffff22; border-top-color: var(--smsm-gold);
+  animation: smsm-easy-spin 0.9s linear infinite;
+}
+@keyframes smsm-easy-spin { to { transform: rotate(360deg); } }
+.smsm-easy-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 200px)); gap: 14px; margin-bottom: 16px; }
+.smsm-easy-game {
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 8px 12px;
+  text-align: right; cursor: pointer; border-radius: 16px; color: inherit;
+  background: #ffffff0a; border: 1px solid var(--smsm-line); transition: transform .15s, border-color .15s;
+}
+.smsm-easy-game:hover { border-color: var(--smsm-gold); transform: translateY(-3px); }
+.smsm-easy-cover {
+  display: flex; align-items: center; justify-content: center; aspect-ratio: 1 / 1; overflow: hidden;
+  border-radius: 11px; background: #ffffff08;
+}
+.smsm-easy-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.smsm-easy-cover.empty {
+  padding: 14px; text-align: center; font-size: 20px; font-weight: 800; line-height: 1.3; color: var(--smsm-gold);
+  background: linear-gradient(150deg, #2a1d06, #0d0d0f 70%);
+}
+.smsm-easy-game strong { font-size: 16px; padding: 0 4px; }
+.smsm-easy-game span:not(.smsm-easy-cover) { font-size: 13px; color: var(--text-3, #bdbdc2); padding: 0 4px; line-height: 1.5; }
+.smsm-easy-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.smsm-easy-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 64px; padding: 12px 16px;
+  text-align: right; cursor: pointer; border-radius: 14px; color: inherit;
+  background: #ffffff0a; border: 1px solid var(--smsm-line);
+}
+.smsm-easy-option strong { font-size: 17px; }
+.smsm-easy-option span { font-size: 13.5px; color: var(--text-3, #bdbdc2); line-height: 1.6; }
+.smsm-easy-option:hover:not(:disabled) { border-color: var(--smsm-gold); }
+.smsm-easy-option.primary { border-color: var(--smsm-gold); background: #ffc83d1a; }
+.smsm-easy-option:disabled { opacity: .5; cursor: default; }
+.smsm-easy-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+.smsm-easy-big { min-height: 46px; padding: 0 26px; font-size: 16px; border-radius: 14px; }
+.smsm-easy-back {
+  position: fixed; z-index: 800; inset-inline-start: 18px; bottom: 18px; min-height: 42px; padding: 0 18px;
+  border-radius: 999px; font-size: 15px; cursor: pointer; font-weight: 600;
+  color: #1a1408; background: var(--smsm-gold); border: 0; box-shadow: 0 10px 26px #0007;
+}
+.smsm-easy-back[hidden] { display: none; }
+.smsm-easy-brand { flex: 1 1 auto; }
+.smsm-easy-account { display: flex; align-items: center; gap: 8px; font-size: 14.5px; color: var(--text-2, #d6d6da); }
+.smsm-easy-account select {
+  min-height: 38px; min-width: 190px; padding: 0 10px; border-radius: 12px; font-size: 14.5px;
+  background: #ffffff0d; color: var(--text, #f2f2f4); border: 1px solid var(--smsm-line);
+}
+.smsm-easy-account select:hover, .smsm-easy-account select:focus { border-color: var(--smsm-gold); outline: none; }
+.smsm-easy-confirm { width: min(460px, 92vw); text-align: right; border-radius: 22px; border: 1px solid var(--smsm-gold); }
+.smsm-easy-confirm::backdrop { background: #000a; backdrop-filter: blur(3px); }
+.smsm-easy-confirm-title { margin: 4px 0 10px; font-size: 21px; color: var(--smsm-gold-2); }
+.smsm-easy-confirm-text { margin: 0 0 18px; font-size: 16px; line-height: 1.7; color: var(--text-2, #d6d6da); }
+.smsm-easy-confirm [hidden] { display: none; }
+
+/* Weapon cards (save editor): smaller, gold icon on a dark tile, chosen ones marked. */
+.smsm-easy-games.smsm-easy-weapons { grid-template-columns: repeat(auto-fill, minmax(130px, 150px)); gap: 10px; }
+.smsm-easy-weapons .smsm-easy-cover { aspect-ratio: 4 / 3; background: radial-gradient(circle at 50% 40%, #3a2a0a, #0d0d0f 75%); }
+.smsm-easy-weapons .smsm-easy-cover img { width: 62%; height: 62%; object-fit: contain; }
+.smsm-easy-weapons .smsm-easy-game strong { font-size: 14px; line-height: 1.4; }
+.smsm-easy-game.selected { border-color: var(--smsm-gold); box-shadow: 0 0 0 2px #e2b04a55 inset; }
+
+/* Save guide (ready-made save description). */
+.smsm-easy-guide { margin: 0 0 12px; padding: 12px 16px; border-radius: 14px; background: #ffffff0a; border: 1px solid var(--smsm-line); }
+.smsm-easy-guide strong { display: block; margin-bottom: 6px; font-size: 16px; color: var(--smsm-gold); }
+.smsm-easy-guide ul { margin: 0; padding-inline-start: 20px; }
+.smsm-easy-guide li { margin: 4px 0; line-height: 1.7; font-size: 14px; }
+.smsm-easy-guide-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+.smsm-easy-guide-images img { width: 100%; border-radius: 10px; border: 1px solid var(--smsm-line); display: block; }
+.smsm-easy-options.stacked { grid-template-columns: 1fr; max-width: 560px; }
+.smsm-easy-guide-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* Save editor: sections menu on the right, the chosen section beside it. */
+.smsm-easy-split { display: flex; gap: 18px; align-items: flex-start; }
+.smsm-easy-side {
+  position: sticky; top: 12px; flex: 0 0 190px; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; border-radius: 18px; background: #ffffff08; border: 1px solid var(--smsm-line);
+}
+.smsm-easy-side-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 14px;
+  text-align: right; font-size: 16px; font-weight: 700; cursor: pointer; border-radius: 13px; color: inherit;
+  background: transparent; border: 1px solid transparent;
+}
+.smsm-easy-side-item:hover:not(:disabled) { border-color: var(--smsm-line); background: #ffffff0a; }
+.smsm-easy-side-item.active { border-color: var(--smsm-gold); background: #ffc83d1a; color: var(--smsm-gold-2); }
+.smsm-easy-side-item em {
+  font-style: normal; min-width: 24px; padding: 1px 7px; border-radius: 999px; font-size: 13px; text-align: center;
+  color: #1a1408; background: var(--smsm-gold);
+}
+.smsm-easy-side-item.primary { margin-top: 10px; justify-content: center; color: #1a1408; background: var(--smsm-gold); }
+.smsm-easy-side-item.primary.active { box-shadow: 0 0 0 3px #ffc83d55; }
+.smsm-easy-side-item:disabled { opacity: .4; cursor: default; }
+.smsm-easy-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+
+/* Item amounts. */
+.smsm-easy-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.smsm-easy-rows-head { grid-column: 1 / -1; margin-top: 6px; font-size: 16px; color: var(--smsm-gold-2); }
+.smsm-easy-row {
+  display: grid; grid-template-columns: 1fr auto 82px auto; align-items: center; gap: 8px; padding: 8px 12px;
+  border-radius: 12px; background: #ffffff0a; border: 1px solid var(--smsm-line);
+}
+.smsm-easy-row strong { font-size: 15px; }
+.smsm-easy-row span { font-size: 12.5px; color: var(--text-3, #bdbdc2); white-space: nowrap; }
+.smsm-easy-row input {
+  width: 100%; min-height: 34px; padding: 0 8px; border-radius: 9px; font-size: 15px; text-align: center;
+  background: #0006; color: var(--text, #f2f2f4); border: 1px solid var(--smsm-line);
+}
+.smsm-easy-row input:focus { outline: none; border-color: var(--smsm-gold); }
+.smsm-easy-row .smsm-easy-ghost { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.smsm-easy-row.changed { border-color: var(--smsm-gold); background: #ffc83d14; }
+@media (max-width: 760px) {
+  .smsm-easy-split { flex-direction: column; }
+  .smsm-easy-side { position: static; flex-direction: row; flex-wrap: wrap; width: 100%; box-sizing: border-box; }
+}
+
+/* GTA V garage: vehicle preview, colour chips, swatch options, number plate field */
+.smsm-easy-preview { display: grid; gap: 10px; margin-bottom: 14px; }
+.smsm-easy-preview-stage { position: relative; display: grid; place-items: center; min-height: 190px; border-radius: 14px; overflow: hidden;
+  border: 1px solid #ffffff1a; background: radial-gradient(ellipse at 50% 62%, var(--glow, #3a3a40) 0%, #0d0d0f 72%); }
+.smsm-easy-preview-stage::after { content: ''; position: absolute; left: 18%; right: 18%; bottom: 14px; height: 10px; border-radius: 50%;
+  background: var(--neon, transparent); filter: blur(9px); opacity: .9; }
+.smsm-easy-preview-stage img { position: relative; z-index: 1; width: min(380px, 90%); filter: drop-shadow(0 10px 14px #000a); }
+.smsm-easy-plate { position: absolute; z-index: 2; bottom: 10px; inset-inline-end: 12px; direction: ltr; font: 700 14px/1 monospace; letter-spacing: 1px;
+  padding: 5px 9px; border-radius: 5px; background: #f2f2f2; color: #1b2a7a; border: 2px solid #1b2a7a; }
+.smsm-easy-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.smsm-easy-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #ffffff0d; border: 1px solid #ffffff1a; }
+.smsm-easy-chip i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #ffffff55; display: inline-block; }
+.smsm-easy-preview-line { margin: 0; font-size: 13.5px; color: var(--text-3, #bdbdc2); }
+.smsm-easy-option.swatch { border-inline-start: 18px solid var(--swatch); }
+.smsm-easy-field { display: grid; gap: 6px; margin-bottom: 14px; max-width: 320px; }
+.smsm-easy-field input { font: 700 20px monospace; letter-spacing: 2px; padding: 8px 12px; border-radius: 8px; border: 1px solid #ffffff33; background: #111; color: #fff; text-transform: uppercase; }
+.smsm-easy-games.smsm-easy-cars { grid-template-columns: repeat(auto-fill, minmax(170px, 190px)); gap: 10px; }
+.smsm-easy-cars .smsm-easy-cover { aspect-ratio: 16 / 9; background: radial-gradient(ellipse at 50% 65%, #33302a, #0d0d0f 75%); }
+.smsm-easy-cars .smsm-easy-cover img { object-fit: contain; width: 92%; height: 92%; margin: auto; }
+.smsm-easy-cars .smsm-easy-game strong { font-size: 14px; line-height: 1.4; }
+/* GTA V wheel pictures: square tiles, smaller than the cars. */
+.smsm-easy-games.smsm-easy-wheels { grid-template-columns: repeat(auto-fill, minmax(118px, 130px)); gap: 8px; }
+.smsm-easy-wheels .smsm-easy-cover { aspect-ratio: 1 / 1; background: radial-gradient(circle at 50% 50%, #3a3630, #0d0d0f 72%); }
+.smsm-easy-wheels .smsm-easy-cover img { width: 86%; height: 86%; }
+/* GTA V character cards and weapon pictures. */
+.smsm-easy-games.smsm-easy-people { grid-template-columns: repeat(3, minmax(150px, 210px)); gap: 12px; }
+.smsm-easy-people .smsm-easy-cover { aspect-ratio: 1 / 1; background: radial-gradient(circle at 50% 40%, #3a3630, #0d0d0f 75%); }
+.smsm-easy-people .smsm-easy-cover img { object-fit: cover; width: 100%; height: 100%; }
+.smsm-easy-games.smsm-easy-weapons { grid-template-columns: repeat(auto-fill, minmax(130px, 150px)); gap: 8px; }
+.smsm-easy-weapons .smsm-easy-cover { aspect-ratio: 16 / 9; background: radial-gradient(ellipse at 50% 55%, #2f2c27, #0d0d0f 78%); }
+.smsm-easy-weapons .smsm-easy-cover img { object-fit: contain; width: 90%; height: 90%; margin: auto; }
+
+/* No blue text selection when dragging or clicking around the app; typing fields still select. */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
+img { -webkit-user-drag: none; }
+
+.smsm-easy-progress { margin: 6px 0 0; font-size: 13px; opacity: .8; min-height: 1em; }
+
+.smsm-easy-games.smsm-easy-plates { grid-template-columns: repeat(auto-fill, minmax(170px, 200px)); gap: 10px; }
+.smsm-easy-plates .smsm-easy-cover { aspect-ratio: 2 / 1; background: #141418; display: grid; place-items: center; }
+.smsm-easy-plates .smsm-easy-cover img { width: 88%; height: auto; object-fit: contain; }

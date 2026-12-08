@@ -378,17 +378,27 @@ def find_existing_resigned_entry(root, metadata_path, title_id, dest_user_id, en
     return None
 
 
-def auto_resign_entry_if_needed(root, metadata_path, entry_id, dest_user_id, server_url, worker_key):
+def auto_resign_entry_if_needed(root, metadata_path, entry_id, dest_user_id, server_url, worker_key,
+                                dest_metadata_path=None):
     """The one call an upload flow needs: resign only if the owner differs.
 
     Returns the entry_id the upload should actually use -- unchanged if the
     destination already matches the owner, the existing resigned copy's
     entry_id if one is already registered for this (title, destination)
     pair, or a brand-new entry_id for a freshly resigned copy otherwise.
+
+    dest_metadata_path is the receiving console's metadata when the save came
+    from another PS5 (local user IDs differ between consoles). There the
+    destination's PSN account is read from that console, and a save whose
+    owner has the same PSN account is uploaded as it is, without resigning.
     """
     title_id, owner, _ = entry_owner(metadata_path, entry_id)
-    if owner.lower() == dest_user_id.lower():
+    if owner.lower() == dest_user_id.lower() and dest_metadata_path is None:
         return entry_id
+    if dest_metadata_path is not None:
+        dest_account = account_id_hex(dest_metadata_path, dest_user_id)
+        if account_id_hex(metadata_path, owner) == dest_account:
+            return entry_id
     if not title_id.startswith("PPSA"):
         raise ResignError(
             f"{title_id} is not a PS5 title; GarlicSaves resign is only defined for PS5 saves here"
@@ -399,7 +409,8 @@ def auto_resign_entry_if_needed(root, metadata_path, entry_id, dest_user_id, ser
     if existing is not None:
         return existing
 
-    dest_account = account_id_hex(metadata_path, dest_user_id)
+    if dest_metadata_path is None:
+        dest_account = account_id_hex(metadata_path, dest_user_id)
     _, entry = read_manifest_entry(root, entry_id)
 
     resigned = []

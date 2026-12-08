@@ -258,8 +258,7 @@ test('pairing-info IPC forwards identity and preserves the existing boolean pair
   const result = routes.get('transfer:pair-info')({}, identity);
   assert.equal(result.status, 'previous');
   const sessionRoot = calls[0].root;
-  assert.equal(path.dirname(sessionRoot), f.root);
-  assert.match(path.basename(sessionRoot), /^garlic-pairing-/);
+  assert.equal(sessionRoot, f.root, 'Pairings always live in the app folder');
   assert.deepEqual(calls, [{ root: sessionRoot, selected: identity }]);
   const identities = [identity, previousIdentity];
   assert.deepEqual(routes.get('transfer:pair-infos')({}, identities), [{ status: 'previous' }, { status: 'previous' }]);

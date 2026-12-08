@@ -713,22 +713,30 @@ function appendLog(message) {
 }
 
 function showPowerModal() {
+  // Easy mode shows the power-button step in its own panel.
+  if (window.SmsmEasy?.showPower?.()) return;
   if (!controls.powerModal.open) controls.powerModal.showModal();
 }
 
 function hidePowerModal() {
+  window.SmsmEasy?.hidePower?.();
   if (controls.powerModal.open) controls.powerModal.close();
 }
 
+// Easy mode shows the pairing steps in its own panel instead of this window.
 function showPairingModal() {
+  if (window.SmsmEasy?.showPairing?.()) return;
   if (!controls.pairingModal.open) controls.pairingModal.showModal();
 }
 
 function hidePairingModal() {
+  window.SmsmEasy?.hidePairing?.();
   if (controls.pairingModal.open) controls.pairingModal.close();
 }
 
 function showUploadModal() {
+  // Easy mode already shows the upload steps in its panel.
+  if (window.SmsmEasy?.isRunning?.()) return;
   if (!controls.uploadModal.open) controls.uploadModal.showModal();
 }
 
@@ -984,7 +992,7 @@ function renderEntries() {
 }
 controls.saveSearch.addEventListener('input', renderEntries);
 
-async function browseSaves(forUpload = false) {
+async function browseSaves(forUpload = false, accountId = '') {
   if (transferStartLocked()) return;
   if (!forUpload && browseSessionActive) {
     status(uiText('The download session is already open. Select saves from the browser.'));
@@ -1007,6 +1015,7 @@ async function browseSaves(forUpload = false) {
   try {
     await window.saveTransfer.download({
       ...current,
+      ...(/^\d{1,20}$/.test(String(accountId)) ? { accountId: String(accountId) } : {}),
       metadataOnly: forUpload,
       waitForSelection: !forUpload,
       entryIds: [],
@@ -1979,3 +1988,170 @@ async function exportSelectedZip() {
   }
 }
 controls.exportZipBtn.addEventListener('click', () => exportSelectedZip());
+
+// ── SMSM easy mode bridge ──
+// smsm_easy.js drives whole transfers through these calls, so the big
+// buttons reuse the same transfer state as the advanced pages.
+const easyWaiters = new Set();
+function easyWait(match) {
+  return new Promise((resolve, reject) => easyWaiters.add({ match, resolve, reject }));
+}
+function easyFailure(event) {
+  if (event.type === 'error') return new Error(event.message || 'Transfer failed');
+  if (event.type === 'status' && event.message === 'Transfer stopped.') return new Error('Transfer stopped.');
+  return undefined;
+}
+// Registered after the main listener, so the page state is already updated.
+window.saveTransfer.onEvent((event) => {
+  for (const waiter of [...easyWaiters]) {
+    let result;
+    try { result = waiter.match(event); } catch (error) { result = error; }
+    if (result === undefined) continue;
+    easyWaiters.delete(waiter);
+    if (result instanceof Error) waiter.reject(result); else waiter.resolve(result);
+  }
+});
+function easyCancelWaiters(message = 'Transfer cancelled.') {
+  for (const waiter of [...easyWaiters]) { easyWaiters.delete(waiter); waiter.reject(new Error(message)); }
+}
+function easyProfileFor(console) {
+  const identity = console?.profileId || console?.hostId || console?.host || 'default';
+  return profilePath(profileRoot || 'dt_downloads', identity.replace(/[^A-Za-z0-9_.-]/g, '_'));
+}
+function easyRequireIdle() {
+  if (transferStartLocked()) throw new Error('The app is busy. Wait a moment and try again.');
+  if (activeTransfer) throw new Error('Another transfer is running. Finish or cancel it first.');
+}
+
+window.SmsmEasyBridge = {
+  // Consoles on the network, with their pairing state.
+  async discover() {
+    if (consoleSelectionLocked()) throw new Error('Another transfer is running. Finish or cancel it first.');
+    const consoles = consoleInfo.normalizeConsoles(await window.saveTransfer.discover(options()))
+      .filter((console) => console.type === 'PS5');
+    showLocatedConsoles(consoles);
+    const identities = consoles.map((console) => ({ hostId: console.hostId, systemVersion: console.firmware }));
+    let infos = [];
+    try { infos = identities.length && window.saveTransfer.pairingInfos ? await window.saveTransfer.pairingInfos(identities) : []; } catch {}
+    return consoles.map((console, index) => ({ ...console, pairing: infos?.[index]?.status || 'unknown', profile: easyProfileFor(console) }));
+  },
+  // Make this the PS5 every transfer talks to.
+  useConsole(console) {
+    if (consoleSelectionLocked()) throw new Error('Another transfer is running. Finish or cancel it first.');
+    selectTransferConsole(console);
+    if (controls.consoleSelect.value !== console.host) throw new Error('Could not choose this PS5.');
+    return { profile: controls.output.value };
+  },
+  currentProfile() { return controls.output.value; },
+  profileFor: easyProfileFor,
+  async pair() {
+    easyRequireIdle();
+    if (controls.pairBtn.disabled) throw new Error('Could not start pairing for this PS5.');
+    const done = easyWait((event) => event.type === 'paired' ? event : easyFailure(event));
+    controls.pairBtn.click();
+    return done;
+  },
+  // Open Data Transfer and read the console's users and saves.
+  // accountId (decimal PSN account, optional): the PS5 checks it instead of the stored pairing.
+  async browse(accountId = '') {
+    if (browseSessionActive && browserHost === controls.consoleSelect.value) {
+      return { entries: availableEntries, users: availableUsers };
+    }
+    easyRequireIdle();
+    const ready = easyWait((event) => event.type === 'ready' ? true : easyFailure(event));
+    await browseSaves(false, accountId);
+    if (!activeTransfer && !browseSessionActive) { easyCancelWaiters('Could not open the console save list.'); }
+    await ready;
+    return { entries: availableEntries, users: availableUsers };
+  },
+  async download(entryIds) {
+    if (!browseSessionActive) throw new Error('The download session is not open.');
+    if (!entryIds.length) return [];
+    // One waiter sees both events, so a fast "ready" right after "downloaded" is never missed.
+    let ids = null;
+    const finished = easyWait((event) => {
+      if (event.type === 'downloaded') { ids = event.entryIds || entryIds; return undefined; }
+      if (event.type === 'ready' && ids) return ids;
+      return easyFailure(event);
+    });
+    await startDownload(entryIds);
+    if (!ids && activeTransfer !== 'download') easyCancelWaiters('Could not start the download.');
+    return finished;
+  },
+  // Close Data Transfer; the PS5 reboots.
+  async finish() {
+    if (!browseSessionActive) return;
+    const done = easyWait((event) => event.type === 'done' ? true : easyFailure(event));
+    activeTransfer = 'finish';
+    busy(true);
+    status(uiText('Sending DisconnectPS5. The console will reboot.'));
+    try { await window.saveTransfer.finish(); }
+    catch (error) { activeTransfer = null; busy(false); easyCancelWaiters(error.message); throw error; }
+    await done;
+  },
+  // The selected PS5's users, from its saved list or read again from the console.
+  async users({ refresh = false } = {}) {
+    easyRequireIdle();
+    const metadata = folderPaths.metadataPath(controls.output.value, 'metadata.db');
+    if (!refresh) {
+      try {
+        const inventory = await window.saveTransfer.inventory(metadata);
+        if (inventory.users.length) return { users: inventory.users, entries: inventory.entries, metadata };
+      } catch {}
+    }
+    const done = easyWait((event) => event.type === 'done' && event.metadataOnly ? true : easyFailure(event));
+    pendingBrowserHost = controls.consoleSelect.value;
+    activeTransfer = 'easy-metadata';
+    busy(true);
+    status(uiText('Step 1/3: fetching the client user and save list before upload.'));
+    try { await window.saveTransfer.download({ ...options(), metadataOnly: true, entryIds: [] }); }
+    catch (error) { activeTransfer = null; busy(false); easyCancelWaiters(error.message); throw error; }
+    await done;
+    const inventory = await window.saveTransfer.inventory(metadata);
+    return { users: inventory.users, entries: inventory.entries, metadata };
+  },
+  // Upload: downloaded saves of another (or this) PS5, or game folders from the PC.
+  async upload({ userId, userName, entryIds = [], sourceProfile = '', folders = [] }) {
+    easyRequireIdle();
+    if (targetIdentityChanged) throw new Error('Choose the OFW console again before starting a transfer.');
+    const current = options();
+    const ownMetadata = folderPaths.metadataPath(current.output, 'metadata.db');
+    const request = folders.length
+      ? { ...current, metadata: ownMetadata, uploadKind: 'external-batch', externalFolders: folders, entryIds: [] }
+      : {
+        ...current,
+        metadata: folderPaths.metadataPath(sourceProfile || current.output, 'metadata.db'),
+        assets: sourceProfile || current.output,
+        ...(sourceProfile && sourceProfile !== current.output ? { targetMetadata: ownMetadata } : {}),
+        uploadKind: 'save',
+        entryIds,
+      };
+    Object.assign(request, { userId, userName: userName || 'user' });
+    const done = easyWait((event) => event.type === 'done' ? true : easyFailure(event));
+    activeTransfer = 'upload';
+    showUploadModal();
+    busy(true);
+    status(uiText`Step 1/3: building metadata for ${folders.length || entryIds.length} entries.`);
+    try { await window.saveTransfer.upload(request); }
+    catch (error) { activeTransfer = null; resetUploadUI(); busy(false); easyCancelWaiters(error.message); throw error; }
+    await done;
+  },
+  async cancel() {
+    easyCancelWaiters();
+    if (activeTransfer || browseSessionActive) controls.cancelBtn.click();
+  },
+  state() {
+    return { busy: Boolean(activeTransfer) || transferStartLocked(), session: browseSessionActive, host: controls.consoleSelect.value };
+  },
+  // Settings the save editor needs (ready-made saves).
+  jobOptions() {
+    const current = options();
+    return { serverUrl: current.serverUrl, workerKey: current.workerKey, proxyUrl: current.proxyUrl,
+      useRemoteOracle: current.useRemoteOracle, oracleHost: current.oracleHost };
+  },
+  authorized() { return Boolean(controls.installationId.value); },
+  // The folder that holds one sub-folder per PlayStation.
+  profileRoot() { return profileRoot || controls.output.value; },
+  showPage,
+};
+document.dispatchEvent(new Event('smsm-easy-bridge-ready'));

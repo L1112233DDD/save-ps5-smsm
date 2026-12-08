@@ -91,41 +91,27 @@ test('default pairing survives quitting and a new launch browses without pairing
   assert.equal(fs.existsSync(file), true);
 });
 
-test('disabled remembering uses a fresh session and cleans only temporary pairing on quit', async t => {
+test('a saved pairing is used even when the old setting says not to remember', t => {
   const f = fixture(t, { rememberPairing: false });
   const saved = putPairing(f.root);
   const first = f.launch();
-  assert.equal(first.call('transfer:pair-status', identity), false, 'Ignore persistent records while disabled');
-  const temporary = await completePairing(first);
-  assert.notEqual(temporary, saved);
+  assert.equal(first.call('transfer:pair-status', identity), true, 'Save PS5 SMSM always keeps pairings');
   first.quit();
-  assert.equal(fs.existsSync(temporary), false);
   assert.equal(fs.statSync(saved).size, 32);
-
-  const second = f.launch();
-  assert.equal(second.call('transfer:pair-status', identity), false);
-  const next = await completePairing(second);
-  assert.notEqual(next, temporary);
-  second.quit();
 });
 
-test('saved preference changes apply on restart and preserve earlier persistent pairings', t => {
+test('changing the old setting never makes the app forget a paired PS5', t => {
   const f = fixture(t);
   const saved = putPairing(f.root);
   const first = f.launch();
   first.call('settings:set', { rememberPairing: false, uiLanguage: 'en' });
-  assert.equal(first.call('transfer:pair-status', identity), true, 'Keep the running session on its original storage');
+  assert.equal(first.call('transfer:pair-status', identity), true);
   first.quit();
 
   const second = f.launch();
-  second.call('settings:set', { rememberPairing: true, uiLanguage: 'en' });
-  assert.equal(second.call('transfer:pair-status', identity), false);
+  assert.equal(second.call('transfer:pair-status', identity), true);
   second.quit();
   assert.equal(fs.existsSync(saved), true);
-
-  const third = f.launch();
-  assert.equal(third.call('transfer:pair-status', identity), true);
-  third.quit();
 });
 
 test('a saved pairing cannot skip pairing for a different console or firmware', async t => {

@@ -102,6 +102,15 @@ contextBridge.exposeInMainWorld('saveTransfer', {
   },
 });
 
+contextBridge.exposeInMainWorld('smsmEasy', {
+  pickGames: () => ipcRenderer.invoke('smsm:easy-pick-games'),
+  stageOriginal: options => ipcRenderer.invoke('smsm:easy-stage-original', options),
+  restorePcRoot: root => ipcRenderer.invoke('smsm:easy-restore-pc-root', root),
+  consoleUsers: root => ipcRenderer.invoke('smsm:easy-console-users', root),
+  keepOnly: options => ipcRenderer.invoke('smsm:easy-keep-only', options),
+  openLink: url => ipcRenderer.invoke('smsm:easy-open-link', url),
+});
+
 contextBridge.exposeInMainWorld('saveEditor', {
   cancel: () => ipcRenderer.invoke('save-editor:cancel'),
   chooseInput: () => ipcRenderer.invoke('save-editor:choose-input'),
@@ -113,9 +122,17 @@ contextBridge.exposeInMainWorld('saveEditor', {
   readyChoose: kind => ipcRenderer.invoke('smsm:ready-choose', kind),
   readyPlan: path => ipcRenderer.invoke('smsm:ready-plan', path),
   readyApply: options => ipcRenderer.invoke('smsm:ready-apply', options),
+  readyPs4: options => ipcRenderer.invoke('smsm:ready-ps4', options),
   readyCancel: id => ipcRenderer.invoke('smsm:ready-cancel', id),
   readyCatalog: () => ipcRenderer.invoke('smsm:ready-catalog'),
   readyDownload: (id, proxyUrl) => ipcRenderer.invoke('smsm:ready-download', id, proxyUrl),
+  dl2Weapons: () => ipcRenderer.invoke('smsm:dl2-weapons'),
+  dl2Open: options => ipcRenderer.invoke('smsm:dl2-open', options),
+  dl2Apply: options => ipcRenderer.invoke('smsm:dl2-apply', options),
+  dl2Cancel: id => ipcRenderer.invoke('smsm:dl2-cancel', id),
+  gta5Vehicles: () => ipcRenderer.invoke('smsm:gta5-vehicles'),
+  gta5Colours: () => ipcRenderer.invoke('smsm:gta5-colours'),
+  gta5Wheels: () => ipcRenderer.invoke('smsm:gta5-wheels'),
   chooseWorkspace: () => ipcRenderer.invoke('save-editor:choose-workspace'),
   chooseOutput: (defaultPath) => ipcRenderer.invoke('save-editor:choose-output', defaultPath),
   localFile: (options) => ipcRenderer.invoke('save-editor:local-file', options),

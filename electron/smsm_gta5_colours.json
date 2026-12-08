@@ -1,0 +1,968 @@
+[
+ {
+  "id": 0,
+  "name": "Metallic Black",
+  "hex": "#080808",
+  "ar": "أسود معدني"
+ },
+ {
+  "id": 1,
+  "name": "Metallic Graphite Black",
+  "hex": "#0F0F0F",
+  "ar": "أسود جرافيت معدني"
+ },
+ {
+  "id": 2,
+  "name": "Metallic Black Steal",
+  "hex": "#1C1E21",
+  "ar": "أسود فولاذي معدني"
+ },
+ {
+  "id": 3,
+  "name": "Metallic Dark Silver",
+  "hex": "#292C2E",
+  "ar": "فضي غامق معدني"
+ },
+ {
+  "id": 4,
+  "name": "Metallic Silver",
+  "hex": "#5A5E66",
+  "ar": "فضي معدني"
+ },
+ {
+  "id": 5,
+  "name": "Metallic Blue Silver",
+  "hex": "#777C87",
+  "ar": "فضي مزرق معدني"
+ },
+ {
+  "id": 6,
+  "name": "Metallic Steel Gray",
+  "hex": "#515459",
+  "ar": "رمادي فولاذي معدني"
+ },
+ {
+  "id": 7,
+  "name": "Metallic Shadow Silver",
+  "hex": "#323B47",
+  "ar": "فضي ظلّي معدني"
+ },
+ {
+  "id": 8,
+  "name": "Metallic Stone Silver",
+  "hex": "#333333",
+  "ar": "فضي حجري معدني"
+ },
+ {
+  "id": 9,
+  "name": "Metallic Midnight Silver",
+  "hex": "#1F2226",
+  "ar": "فضي ليلي معدني"
+ },
+ {
+  "id": 10,
+  "name": "Metallic Gun Metal",
+  "hex": "#23292E",
+  "ar": "رصاصي معدني معدني"
+ },
+ {
+  "id": 11,
+  "name": "Metallic Anthracite Grey",
+  "hex": "#121110",
+  "ar": "رمادي فحمي معدني"
+ },
+ {
+  "id": 12,
+  "name": "Matte Black",
+  "hex": "#050505",
+  "ar": "أسود مطفي"
+ },
+ {
+  "id": 13,
+  "name": "Matte Gray",
+  "hex": "#121212",
+  "ar": "رمادي مطفي"
+ },
+ {
+  "id": 14,
+  "name": "Matte Light Grey",
+  "hex": "#2F3233",
+  "ar": "رمادي فاتح مطفي"
+ },
+ {
+  "id": 15,
+  "name": "Util Black",
+  "hex": "#080808",
+  "ar": "أسود شغل"
+ },
+ {
+  "id": 16,
+  "name": "Util Black Poly",
+  "hex": "#121212",
+  "ar": "أسود بولي شغل"
+ },
+ {
+  "id": 17,
+  "name": "Util Dark silver",
+  "hex": "#202224",
+  "ar": "فضي غامق شغل"
+ },
+ {
+  "id": 18,
+  "name": "Util Silver",
+  "hex": "#575961",
+  "ar": "فضي شغل"
+ },
+ {
+  "id": 19,
+  "name": "Util Gun Metal",
+  "hex": "#23292E",
+  "ar": "رصاصي معدني شغل"
+ },
+ {
+  "id": 20,
+  "name": "Util Shadow Silver",
+  "hex": "#323B47",
+  "ar": "فضي ظلّي شغل"
+ },
+ {
+  "id": 21,
+  "name": "Worn Black",
+  "hex": "#0F1012",
+  "ar": "أسود قديم"
+ },
+ {
+  "id": 22,
+  "name": "Worn Graphite",
+  "hex": "#212121",
+  "ar": "جرافيت قديم"
+ },
+ {
+  "id": 23,
+  "name": "Worn Silver Grey",
+  "hex": "#5B5D5E",
+  "ar": "رمادي فضي قديم"
+ },
+ {
+  "id": 24,
+  "name": "Worn Silver",
+  "hex": "#888A99",
+  "ar": "فضي قديم"
+ },
+ {
+  "id": 25,
+  "name": "Worn Blue Silver",
+  "hex": "#697187",
+  "ar": "فضي مزرق قديم"
+ },
+ {
+  "id": 26,
+  "name": "Worn Shadow Silver",
+  "hex": "#3B4654",
+  "ar": "فضي ظلّي قديم"
+ },
+ {
+  "id": 27,
+  "name": "Metallic Red",
+  "hex": "#690000",
+  "ar": "أحمر معدني"
+ },
+ {
+  "id": 28,
+  "name": "Metallic Torino Red",
+  "hex": "#8A0B00",
+  "ar": "أحمر تورينو معدني"
+ },
+ {
+  "id": 29,
+  "name": "Metallic Formula Red",
+  "hex": "#6B0000",
+  "ar": "أحمر فورمولا معدني"
+ },
+ {
+  "id": 30,
+  "name": "Metallic Blaze Red",
+  "hex": "#611009",
+  "ar": "أحمر ناري معدني"
+ },
+ {
+  "id": 31,
+  "name": "Metallic Graceful Red",
+  "hex": "#4A0A0A",
+  "ar": "أحمر أنيق معدني"
+ },
+ {
+  "id": 32,
+  "name": "Metallic Garnet Red",
+  "hex": "#470E0E",
+  "ar": "أحمر عقيقي معدني"
+ },
+ {
+  "id": 33,
+  "name": "Metallic Desert Red",
+  "hex": "#380C00",
+  "ar": "أحمر صحراوي معدني"
+ },
+ {
+  "id": 34,
+  "name": "Metallic Cabernet Red",
+  "hex": "#26030B",
+  "ar": "أحمر نبيذي معدني"
+ },
+ {
+  "id": 35,
+  "name": "Metallic Candy Red",
+  "hex": "#630012",
+  "ar": "أحمر حلاوة معدني"
+ },
+ {
+  "id": 36,
+  "name": "Metallic Sunrise Orange",
+  "hex": "#802800",
+  "ar": "برتقالي شروق معدني"
+ },
+ {
+  "id": 37,
+  "name": "Metallic Classic Gold",
+  "hex": "#6E4F2D",
+  "ar": "ذهبي كلاسيك معدني"
+ },
+ {
+  "id": 38,
+  "name": "Metallic Orange",
+  "hex": "#BD4800",
+  "ar": "برتقالي معدني"
+ },
+ {
+  "id": 39,
+  "name": "Matte Red",
+  "hex": "#780000",
+  "ar": "أحمر مطفي"
+ },
+ {
+  "id": 40,
+  "name": "Matte Dark Red",
+  "hex": "#360000",
+  "ar": "أحمر غامق مطفي"
+ },
+ {
+  "id": 41,
+  "name": "Matte Orange",
+  "hex": "#AB3F00",
+  "ar": "برتقالي مطفي"
+ },
+ {
+  "id": 42,
+  "name": "Matte Yellow",
+  "hex": "#DE7E00",
+  "ar": "أصفر مطفي"
+ },
+ {
+  "id": 43,
+  "name": "Util Red",
+  "hex": "#520000",
+  "ar": "أحمر شغل"
+ },
+ {
+  "id": 44,
+  "name": "Util Bright Red",
+  "hex": "#8C0404",
+  "ar": "أحمر فاقع شغل"
+ },
+ {
+  "id": 45,
+  "name": "Util Garnet Red",
+  "hex": "#4A1000",
+  "ar": "أحمر عقيقي شغل"
+ },
+ {
+  "id": 46,
+  "name": "Worn Red",
+  "hex": "#592525",
+  "ar": "أحمر قديم"
+ },
+ {
+  "id": 47,
+  "name": "Worn Golden Red",
+  "hex": "#754231",
+  "ar": "أحمر ذهبي قديم"
+ },
+ {
+  "id": 48,
+  "name": "Worn Dark Red",
+  "hex": "#210804",
+  "ar": "أحمر غامق قديم"
+ },
+ {
+  "id": 49,
+  "name": "Metallic Dark Green",
+  "hex": "#001207",
+  "ar": "أخضر غامق معدني"
+ },
+ {
+  "id": 50,
+  "name": "Metallic Racing Green",
+  "hex": "#001A0B",
+  "ar": "أخضر سباقات معدني"
+ },
+ {
+  "id": 51,
+  "name": "Metallic Sea Green",
+  "hex": "#00211E",
+  "ar": "أخضر بحري معدني"
+ },
+ {
+  "id": 52,
+  "name": "Metallic Olive Green",
+  "hex": "#1F261E",
+  "ar": "أخضر زيتي معدني"
+ },
+ {
+  "id": 53,
+  "name": "Metallic Green",
+  "hex": "#003805",
+  "ar": "أخضر معدني"
+ },
+ {
+  "id": 54,
+  "name": "Metallic Gasoline Blue Green",
+  "hex": "#0B4145",
+  "ar": "أخضر مزرق معدني"
+ },
+ {
+  "id": 55,
+  "name": "Matte Lime Green",
+  "hex": "#418503",
+  "ar": "أخضر ليموني مطفي"
+ },
+ {
+  "id": 56,
+  "name": "Util Dark Green",
+  "hex": "#0F1F15",
+  "ar": "أخضر غامق شغل"
+ },
+ {
+  "id": 57,
+  "name": "Util Green",
+  "hex": "#023613",
+  "ar": "أخضر شغل"
+ },
+ {
+  "id": 58,
+  "name": "Worn Dark Green",
+  "hex": "#162419",
+  "ar": "أخضر غامق قديم"
+ },
+ {
+  "id": 59,
+  "name": "Worn Green",
+  "hex": "#2A3625",
+  "ar": "أخضر قديم"
+ },
+ {
+  "id": 60,
+  "name": "Worn Sea Wash",
+  "hex": "#455C56",
+  "ar": "أزرق بحري باهت قديم"
+ },
+ {
+  "id": 61,
+  "name": "Metallic Midnight Blue",
+  "hex": "#000D14",
+  "ar": "أزرق ليلي معدني"
+ },
+ {
+  "id": 62,
+  "name": "Metallic Dark Blue",
+  "hex": "#001029",
+  "ar": "أزرق غامق معدني"
+ },
+ {
+  "id": 63,
+  "name": "Metallic Saxony Blue",
+  "hex": "#1C2F4F",
+  "ar": "أزرق ساكسوني معدني"
+ },
+ {
+  "id": 64,
+  "name": "Metallic Blue",
+  "hex": "#001B57",
+  "ar": "أزرق معدني"
+ },
+ {
+  "id": 65,
+  "name": "Metallic Mariner Blue",
+  "hex": "#3B4E78",
+  "ar": "أزرق بحّار معدني"
+ },
+ {
+  "id": 66,
+  "name": "Metallic Harbor Blue",
+  "hex": "#272D3B",
+  "ar": "أزرق ميناء معدني"
+ },
+ {
+  "id": 67,
+  "name": "Metallic Diamond Blue",
+  "hex": "#95B2DB",
+  "ar": "أزرق ألماسي معدني"
+ },
+ {
+  "id": 68,
+  "name": "Metallic Surf Blue",
+  "hex": "#3E627A",
+  "ar": "أزرق أمواج معدني"
+ },
+ {
+  "id": 69,
+  "name": "Metallic Nautical Blue",
+  "hex": "#1C3140",
+  "ar": "أزرق بحري معدني"
+ },
+ {
+  "id": 70,
+  "name": "Metallic Bright Blue",
+  "hex": "#0055C4",
+  "ar": "أزرق فاقع معدني"
+ },
+ {
+  "id": 71,
+  "name": "Metallic Purple Blue",
+  "hex": "#1A182E",
+  "ar": "أزرق بنفسجي معدني"
+ },
+ {
+  "id": 72,
+  "name": "Metallic Spinnaker Blue",
+  "hex": "#161629",
+  "ar": "أزرق شراعي معدني"
+ },
+ {
+  "id": 73,
+  "name": "Metallic Ultra Blue",
+  "hex": "#0E316D",
+  "ar": "أزرق ألترا معدني"
+ },
+ {
+  "id": 74,
+  "name": "Metallic Bright Blue",
+  "hex": "#395A83",
+  "ar": "أزرق فاقع معدني"
+ },
+ {
+  "id": 75,
+  "name": "Util Dark Blue",
+  "hex": "#09142E",
+  "ar": "أزرق غامق شغل"
+ },
+ {
+  "id": 76,
+  "name": "Util Midnight Blue",
+  "hex": "#0F1021",
+  "ar": "أزرق ليلي شغل"
+ },
+ {
+  "id": 77,
+  "name": "Util Blue",
+  "hex": "#152A52",
+  "ar": "أزرق شغل"
+ },
+ {
+  "id": 78,
+  "name": "Util Sea Foam Blue",
+  "hex": "#324654",
+  "ar": "أزرق زبد البحر شغل"
+ },
+ {
+  "id": 79,
+  "name": "Uil Lightning blue",
+  "hex": "#152563",
+  "ar": "أزرق برق شغل"
+ },
+ {
+  "id": 80,
+  "name": "Util Maui Blue Poly",
+  "hex": "#223BA1",
+  "ar": "أزرق ماوي بولي شغل"
+ },
+ {
+  "id": 81,
+  "name": "Util Bright Blue",
+  "hex": "#1F1FA1",
+  "ar": "أزرق فاقع شغل"
+ },
+ {
+  "id": 82,
+  "name": "Matte Dark Blue",
+  "hex": "#030E2E",
+  "ar": "أزرق غامق مطفي"
+ },
+ {
+  "id": 83,
+  "name": "Matte Blue",
+  "hex": "#0F1E73",
+  "ar": "أزرق مطفي"
+ },
+ {
+  "id": 84,
+  "name": "Matte Midnight Blue",
+  "hex": "#001C32",
+  "ar": "أزرق ليلي مطفي"
+ },
+ {
+  "id": 85,
+  "name": "Worn Dark blue",
+  "hex": "#2A3754",
+  "ar": "أزرق غامق قديم"
+ },
+ {
+  "id": 86,
+  "name": "Worn Blue",
+  "hex": "#303C5E",
+  "ar": "أزرق قديم"
+ },
+ {
+  "id": 87,
+  "name": "Worn Light blue",
+  "hex": "#3B6796",
+  "ar": "أزرق فاتح قديم"
+ },
+ {
+  "id": 88,
+  "name": "Metallic Taxi Yellow",
+  "hex": "#F5890F",
+  "ar": "أصفر تاكسي معدني"
+ },
+ {
+  "id": 89,
+  "name": "Metallic Race Yellow",
+  "hex": "#D9A600",
+  "ar": "أصفر سباقات معدني"
+ },
+ {
+  "id": 90,
+  "name": "Metallic Bronze",
+  "hex": "#4A341B",
+  "ar": "برونزي معدني"
+ },
+ {
+  "id": 91,
+  "name": "Metallic Yellow Bird",
+  "hex": "#A2A827",
+  "ar": "أصفر كناري معدني"
+ },
+ {
+  "id": 92,
+  "name": "Metallic Lime",
+  "hex": "#568F00",
+  "ar": "ليموني معدني"
+ },
+ {
+  "id": 93,
+  "name": "Metallic Champagne",
+  "hex": "#57514B",
+  "ar": "شامبين معدني"
+ },
+ {
+  "id": 94,
+  "name": "Metallic Pueblo Beige",
+  "hex": "#291B06",
+  "ar": "بيج طيني معدني"
+ },
+ {
+  "id": 95,
+  "name": "Metallic Dark Ivory",
+  "hex": "#262117",
+  "ar": "عاجي غامق معدني"
+ },
+ {
+  "id": 96,
+  "name": "Metallic Choco Brown",
+  "hex": "#120D07",
+  "ar": "بني شوكولاتة معدني"
+ },
+ {
+  "id": 97,
+  "name": "Metallic Golden Brown",
+  "hex": "#332111",
+  "ar": "بني ذهبي معدني"
+ },
+ {
+  "id": 98,
+  "name": "Metallic Light Brown",
+  "hex": "#3D3023",
+  "ar": "بني فاتح معدني"
+ },
+ {
+  "id": 99,
+  "name": "Metallic Straw Beige",
+  "hex": "#5E5343",
+  "ar": "بيج قشي معدني"
+ },
+ {
+  "id": 100,
+  "name": "Metallic Moss Brown",
+  "hex": "#37382B",
+  "ar": "بني طحلبي معدني"
+ },
+ {
+  "id": 101,
+  "name": "Metallic Biston Brown",
+  "hex": "#221918",
+  "ar": "بني بيستون معدني"
+ },
+ {
+  "id": 102,
+  "name": "Metallic Beechwood",
+  "hex": "#575036",
+  "ar": "خشب الزان معدني"
+ },
+ {
+  "id": 103,
+  "name": "Metallic Dark Beechwood",
+  "hex": "#241309",
+  "ar": "خشب الزان الغامق معدني"
+ },
+ {
+  "id": 104,
+  "name": "Metallic Choco Orange",
+  "hex": "#3B1700",
+  "ar": "برتقالي شوكولاتة معدني"
+ },
+ {
+  "id": 105,
+  "name": "Metallic Beach Sand",
+  "hex": "#6E6246",
+  "ar": "رملي شاطئ معدني"
+ },
+ {
+  "id": 106,
+  "name": "Metallic Sun Bleeched Sand",
+  "hex": "#998D73",
+  "ar": "رملي باهت معدني"
+ },
+ {
+  "id": 107,
+  "name": "Metallic Cream",
+  "hex": "#CFC0A5",
+  "ar": "كريمي معدني"
+ },
+ {
+  "id": 108,
+  "name": "Util Brown",
+  "hex": "#1F1709",
+  "ar": "بني شغل"
+ },
+ {
+  "id": 109,
+  "name": "Util Medium Brown",
+  "hex": "#3D311D",
+  "ar": "بني متوسط شغل"
+ },
+ {
+  "id": 110,
+  "name": "Util Light Brown",
+  "hex": "#665847",
+  "ar": "بني فاتح شغل"
+ },
+ {
+  "id": 111,
+  "name": "Metallic White",
+  "hex": "#F0F0F0",
+  "ar": "أبيض معدني"
+ },
+ {
+  "id": 112,
+  "name": "Metallic Frost White",
+  "hex": "#B3B9C9",
+  "ar": "أبيض ثلجي معدني"
+ },
+ {
+  "id": 113,
+  "name": "Worn Honey Beige",
+  "hex": "#615F55",
+  "ar": "بيج عسلي قديم"
+ },
+ {
+  "id": 114,
+  "name": "Worn Brown",
+  "hex": "#241E1A",
+  "ar": "بني قديم"
+ },
+ {
+  "id": 115,
+  "name": "Worn Dark Brown",
+  "hex": "#171413",
+  "ar": "بني غامق قديم"
+ },
+ {
+  "id": 116,
+  "name": "Worn straw beige",
+  "hex": "#3B372F",
+  "ar": "بيج قشي قديم"
+ },
+ {
+  "id": 117,
+  "name": "Brushed Steel",
+  "hex": "#3B4045",
+  "ar": "فولاذ مصقول"
+ },
+ {
+  "id": 118,
+  "name": "Brushed Black steel",
+  "hex": "#1A1E21",
+  "ar": "فولاذ أسود مصقول"
+ },
+ {
+  "id": 119,
+  "name": "Brushed Aluminium",
+  "hex": "#5E646B",
+  "ar": "ألمنيوم مصقول"
+ },
+ {
+  "id": 120,
+  "name": "Chrome",
+  "hex": "#000000",
+  "ar": "كروم"
+ },
+ {
+  "id": 121,
+  "name": "Worn Off White",
+  "hex": "#B0B0B0",
+  "ar": "أبيض مطفّى قديم"
+ },
+ {
+  "id": 122,
+  "name": "Util Off White",
+  "hex": "#999999",
+  "ar": "أبيض مطفّى شغل"
+ },
+ {
+  "id": 123,
+  "name": "Worn Orange",
+  "hex": "#B56519",
+  "ar": "برتقالي قديم"
+ },
+ {
+  "id": 124,
+  "name": "Worn Light Orange",
+  "hex": "#C45C33",
+  "ar": "برتقالي فاتح قديم"
+ },
+ {
+  "id": 125,
+  "name": "Metallic Securicor Green",
+  "hex": "#47783C",
+  "ar": "أخضر سيكيوريكور معدني"
+ },
+ {
+  "id": 126,
+  "name": "Worn Taxi Yellow",
+  "hex": "#BA8425",
+  "ar": "أصفر تاكسي قديم"
+ },
+ {
+  "id": 127,
+  "name": "police car blue",
+  "hex": "#2A77A1",
+  "ar": "أزرق الشرطة"
+ },
+ {
+  "id": 128,
+  "name": "Matte Green",
+  "hex": "#243022",
+  "ar": "أخضر مطفي"
+ },
+ {
+  "id": 129,
+  "name": "Matte Brown",
+  "hex": "#6B5F54",
+  "ar": "بني مطفي"
+ },
+ {
+  "id": 130,
+  "name": "Worn Orange",
+  "hex": "#C96E34",
+  "ar": "برتقالي قديم"
+ },
+ {
+  "id": 131,
+  "name": "Matte White",
+  "hex": "#D9D9D9",
+  "ar": "أبيض مطفي"
+ },
+ {
+  "id": 132,
+  "name": "Worn White",
+  "hex": "#F0F0F0",
+  "ar": "أبيض قديم"
+ },
+ {
+  "id": 133,
+  "name": "Worn Olive Army Green",
+  "hex": "#3F4228",
+  "ar": "أخضر عسكري زيتي قديم"
+ },
+ {
+  "id": 134,
+  "name": "Pure White",
+  "hex": "#FFFFFF",
+  "ar": "أبيض صافي"
+ },
+ {
+  "id": 135,
+  "name": "Hot Pink",
+  "hex": "#B01259",
+  "ar": "وردي فاقع"
+ },
+ {
+  "id": 136,
+  "name": "Salmon pink",
+  "hex": "#F69799",
+  "ar": "وردي سلموني"
+ },
+ {
+  "id": 137,
+  "name": "Metallic Vermillion Pink",
+  "hex": "#8F2F55",
+  "ar": "وردي قرمزي معدني"
+ },
+ {
+  "id": 138,
+  "name": "Orange",
+  "hex": "#C26610",
+  "ar": "برتقالي"
+ },
+ {
+  "id": 139,
+  "name": "Green",
+  "hex": "#69BD45",
+  "ar": "أخضر"
+ },
+ {
+  "id": 140,
+  "name": "Blue",
+  "hex": "#00AEEF",
+  "ar": "أزرق"
+ },
+ {
+  "id": 141,
+  "name": "Mettalic Black Blue",
+  "hex": "#000108",
+  "ar": "أزرق مسود معدني"
+ },
+ {
+  "id": 142,
+  "name": "Metallic Black Purple",
+  "hex": "#050008",
+  "ar": "بنفسجي مسود معدني"
+ },
+ {
+  "id": 143,
+  "name": "Metallic Black Red",
+  "hex": "#080000",
+  "ar": "أحمر مسود معدني"
+ },
+ {
+  "id": 144,
+  "name": "hunter green",
+  "hex": "#565751",
+  "ar": "أخضر صيد"
+ },
+ {
+  "id": 145,
+  "name": "Metallic Purple",
+  "hex": "#320642",
+  "ar": "بنفسجي معدني"
+ },
+ {
+  "id": 146,
+  "name": "Metaillic V Dark Blue",
+  "hex": "#00080F",
+  "ar": "أزرق غامق جدًا معدني"
+ },
+ {
+  "id": 147,
+  "name": "MODSHOP BLACK1",
+  "hex": "#080808",
+  "ar": "أسود الورشة"
+ },
+ {
+  "id": 148,
+  "name": "Matte Purple",
+  "hex": "#320642",
+  "ar": "بنفسجي مطفي"
+ },
+ {
+  "id": 149,
+  "name": "Matte Dark Purple",
+  "hex": "#050008",
+  "ar": "بنفسجي غامق مطفي"
+ },
+ {
+  "id": 150,
+  "name": "Metallic Lava Red",
+  "hex": "#6B0B00",
+  "ar": "أحمر حمم معدني"
+ },
+ {
+  "id": 151,
+  "name": "Matte Forest Green",
+  "hex": "#121710",
+  "ar": "أخضر غابات مطفي"
+ },
+ {
+  "id": 152,
+  "name": "Matte Olive Drab",
+  "hex": "#323325",
+  "ar": "أخضر زيتي عسكري مطفي"
+ },
+ {
+  "id": 153,
+  "name": "Matte Desert Brown",
+  "hex": "#3B352D",
+  "ar": "بني صحراوي مطفي"
+ },
+ {
+  "id": 154,
+  "name": "Matte Desert Tan",
+  "hex": "#706656",
+  "ar": "بيج صحراوي مطفي"
+ },
+ {
+  "id": 155,
+  "name": "Matte Foilage Green",
+  "hex": "#2B302B",
+  "ar": "أخضر أوراق مطفي"
+ },
+ {
+  "id": 156,
+  "name": "DEFAULT ALLOY COLOR",
+  "hex": "#414347",
+  "ar": "لون الجنط الأصلي"
+ },
+ {
+  "id": 157,
+  "name": "Epsilon Blue",
+  "hex": "#6690B5",
+  "ar": "أزرق إبسلون"
+ },
+ {
+  "id": 158,
+  "name": "MP100 GOLD",
+  "hex": "#47391B",
+  "ar": "ذهبي"
+ },
+ {
+  "id": 159,
+  "name": "MP100 GOLD SATIN",
+  "hex": "#47391B",
+  "ar": "ذهبي ساتان"
+ },
+ {
+  "id": 160,
+  "name": "MP100 GOLD SPEC",
+  "hex": "#FFD859",
+  "ar": "ذهبي لامع"
+ }
+]

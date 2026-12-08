@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 130" width="260" height="130">
+<rect x="4" y="4" width="252" height="122" rx="12" fill="#c8102e" stroke="#7a0a1c" stroke-width="5"/>
+<path d="M14 104 Q130 90 246 104" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="130" y="36" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="22" fill="#ffffff">eCola</text>
+<text x="130" y="88" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="44" letter-spacing="3" fill="#ffffff">SMSM 26</text>
+<circle cx="28" cy="20" r="4" fill="#7a0a1c"/><circle cx="232" cy="20" r="4" fill="#7a0a1c"/>
+</svg>
